@@ -18,5 +18,5 @@ internal static class DemoStudents
     }
 
     private static string DemoFile([CallerFilePath] string here = "") =>
-        Path.Combine(Path.GetDirectoryName(here)!, "../../src/SmartAdvisor.Api/wwwroot/demo-students.json");
+        Path.Combine(Path.GetDirectoryName(here)!, "demo-students.json");
 }

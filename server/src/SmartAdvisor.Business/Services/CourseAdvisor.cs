@@ -18,7 +18,8 @@ public enum CourseStatus
 
 /// <param name="Source">Where the fact comes from, for the student to check.</param>
 /// <param name="GuideArticles">The articles behind it, or empty when it is only a fact from the files.</param>
-public record CourseReason(string Message, string Source, IReadOnlyList<int> GuideArticles);
+/// <param name="Rule">The code of the rule it is about, such as "R1".</param>
+public record CourseReason(string Message, string Source, IReadOnlyList<int> GuideArticles, string? Rule = null);
 
 /// <param name="TakeWith">Corequisites that must be in the same schedule.</param>
 public record CourseAdvice(
@@ -150,7 +151,7 @@ public class CourseAdvisor(ScheduleValidator validator)
             $"مطروحة هذا الفصل، وعدد شعبها {sections.Count}{(full > 0 ? $"، منها {full} ممتلئة" : "")}.", Timetable);
     }
 
-    private static CourseReason FromGuide(RuleInfo rule, string message, string source) => new(message, source, rule.GuideArticles);
+    private static CourseReason FromGuide(RuleInfo rule, string message, string source) => new(message, source, rule.GuideArticles, rule.Code);
 
     private static string Name(string code, TermData term) =>
         term.FindCourse(code) is { } course ? $"{course.Name} ({code})" : code;

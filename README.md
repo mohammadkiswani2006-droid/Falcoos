@@ -1,43 +1,52 @@
-# Falcoos · Smart Registration Advisor (المرشد الذكي للتسجيل)
+# Falcoos · المرشد الذكي للتسجيل
 
-Smart academic registration advisor for **Northfield University** (fictional), built with **React + TypeScript + Vite + Tailwind CSS**. Reads a student's study plan (PDF or scanned PNG/JPG image), verifies courses and grades against the catalog without guessing, understands natural-language schedule requests in **Arabic** and **English**, and suggests clash-free schedules that satisfy all nine registration rules (`R1–R9`) with verbatim citations from `registration-guide.md`.
+A registration advisor for Northfield University (fictional). A student uploads a study plan, sees which courses are allowed and why, and gets up to three schedules that keep all nine rules, each with a sentence quoted from the registration guide.
 
-> **Advisory Only (Article 19):** The system suggests schedules and explains rules with exact sources. It never registers a student in any course, requires zero API keys, and sends **0 bytes** of personal data to external AI models.
+It only advises. It never registers a student in a course (article 19). It uses no AI service and needs no API key.
 
----
+## Run it
 
-## Run the Project (3 Steps)
+Needs Windows, the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.js 20+](https://nodejs.org).
 
-1. **Install frontend dependencies** (also copies local `pdf.js` & `tesseract.js` workers automatically):
-   ```bash
-   cd client && npm install
+1. Start the server, and leave it running:
    ```
-2. **Start the frontend development server**:
-   ```bash
+   dotnet run --project server/src/SmartAdvisor.Api
+   ```
+2. In a second terminal, install and start the website:
+   ```
+   cd client
+   npm install
    npm run dev
    ```
-3. **Open the app** in your browser at `http://localhost:5173`.
+3. Open http://localhost:5173 and sign in with a demo account.
 
-*(Optional)* Run the backend (.NET API) from `server/`:
-```bash
-cd server && dotnet run --project src/SmartAdvisor.Api
-```
-
-*(Optional)* Run the automated verification suite across `s1001-plan.pdf`, `s1002-plan.pdf`, `report-sample/`, Arabic/English Q&A, and adversarial traps:
-```bash
-cd client && npm run test:engine
-```
-
----
-
-## Journeys Covered
-
-| Journey | Route | Highlights |
+| User name | Password | Role |
 |---|---|---|
-| **1. Upload the Data** | `/admin` | Upload any valid `catalog.csv`, `timetable.csv`, or `registration-guide.md` with no code change; swapped/malformed files are rejected with clear bilingual diagnostics. Switch between **Case 1 (Main 2026-2)** and **Case 2 (`report-sample`)** in one click. |
-| **2. Upload Study Plan** | `/plan` | Extracts courses & grades from Arabic RTL PDFs (`pdf.js`) and scanned table images (`tesseract.js` + canvas grid-line cleaner). Redacts student name & university ID on ingestion, asks questions for `O/0` fuzzy codes, `أ+`, `تدرس/هـ`, unreadable grades, or GPA/hour discrepancies, and locks confirmation until every question is answered. |
-| **3. What Can I Take?** | `/eligible` | Classifies every catalog course (`Allowed`, `Conditional on IP prerequisite`, `Not Allowed`, `In Progress`, `Completed`) with explicit rule tags (`R1–R9`, `REQ`) and verbatim guide quotes. |
-| **4. Build My Schedule** | `/schedule` | Understands Arabic & English requests, separates **Conditions** from **Preferences**, refuses prompt-injection / rule-breaking commands (e.g. `24 hours`), and generates up to **3** deterministic schedules with visual weekly grids and verbatim guide quotes. |
-| **Ask the Guide** | `/qa` | Bilingual Q&A handling Arabic spelling variants (`الإنذار`/`الانذار`, `مادة`/`ماده`), English queries, and strict refusal on out-of-scope questions (`«وين موقف الباصات؟»` / `"Where is the bus stop?"`). |
-| **Extra: What If?** | `/what-if` | Simulates failing (`F`), postponing, or earning a target grade in any course (e.g. *Databases*), computing exact GPA/probation impact, corequisite impact, and the full transitive prerequisite chain. |
-| **Extra: Union Advisor** | `/advisor` | Optional advisory review per Article 18 (mandatory approval only above 18 credits with GPA ≥ 3.0). Unsubmitted schedules remain hidden; `/schedule/:id` enforces per-student access control (`403` across sessions). |
+| `student-a` | `demo-a101` | Student |
+| `student-b` | `demo-b202` | Student |
+| `admin` | `demo-admin` | Registration admin |
+| `advisor` | `demo-advisor` | Student union advisor |
+
+These accounts are invented and only for the demo. They are in `server/src/SmartAdvisor.Api/appsettings.json`.
+
+Tests: `dotnet test server`
+
+## What to try
+
+| Page | Who | What it does |
+|---|---|---|
+| `/admin` | Admin | Uploads the catalog, the timetable and the guide. A wrong or swapped file is refused, and the data in use stays. |
+| `/plan` | Student | Reads a PDF, PNG or JPG plan. Anything unclear becomes a question, and nothing is used before the student confirms. |
+| `/eligible` | Student | Every course with its status, reason and source. |
+| `/schedule` | Student | Reads a request in Arabic or English, shows what was understood, and suggests up to three schedules. |
+| `/what-if` | Student | What happens after failing or postponing a course. |
+| `/qa` | Everyone | Answers from the guide, or says that the guide has no answer. |
+| `/advisor` | Advisor | Reviews only the schedules that students sent. |
+
+The sample plans are offered as buttons on `/plan`. For `report-sample`, the admin first switches the data on `/admin`.
+
+## Known limits
+
+- Reading images uses a Tesseract package with Windows files only. PDF plans do not need it.
+- Rule messages come from the server in Arabic, also when the site is shown in English.
+- A very small or blurred photo can be rejected, or some grades become questions.

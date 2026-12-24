@@ -89,7 +89,8 @@ public class ScheduleBuilderTests
                 var check = Validator.Check(term, student, o.Courses.Select(c => new SectionKey(c.Section.CourseCode, c.Section.Number)).ToList());
                 Assert.Empty(check.Violations);
                 Assert.Equal(check.TotalHours, o.TotalHours);
-                Assert.True(o.TotalHours <= Math.Max(hours ?? 15, 12));
+                // More than asked is allowed only when nothing else fits, and it is said openly.
+                Assert.True(o.TotalHours <= Math.Max(hours ?? 15, 12) || result.Notes.Any(n => n.Message.Contains($"والأقرب هو {o.TotalHours}")));
                 Assert.All(o.Wishes, w => Assert.True(w.IsMet || !w.IsCondition && w.Reason is not null));
                 Assert.All(o.Courses, c => Assert.NotEmpty(c.Reasons));
             });

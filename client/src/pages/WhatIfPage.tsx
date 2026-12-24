@@ -4,16 +4,14 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CitationCard } from '../components/CitationCard';
 import { pick } from '../lib/i18n';
-import type { Grade } from '../lib/types';
-import { simulateWhatIf, type WhatIfAction } from '../lib/whatIf';
-import { ACTORS, useAppStore } from '../store/useAppStore';
+import { useApi } from '../lib/api';
+import type { Grade, WhatIfAction, WhatIfResult } from '../lib/types';
+import { useAppStore } from '../store/useAppStore';
 
 const SIM_GRADES: Grade[] = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D'];
 
 export function WhatIfPage() {
-  const { lang, currentActorId, dataset, workspaces } = useAppStore();
-  const actor = ACTORS.find((a) => a.id === currentActorId) ?? ACTORS[0];
-  const plan = actor.role === 'student' ? workspaces[currentActorId]?.confirmedPlan ?? null : null;
+  const { lang, dataset, plan } = useAppStore();
 
   // Default to "Databases" (151002240 or 7704041104) when available in the catalog!
   const defaultCode = useMemo(() => {
@@ -26,9 +24,12 @@ export function WhatIfPage() {
   const [action, setAction] = useState<WhatIfAction>('fail');
   const [grade, setGrade] = useState<Grade>('B');
 
+  const activeCode = dataset?.catalog.some((c) => c.code === selectedCode) ? selectedCode : defaultCode;
+  const { data: sim } = useApi<WhatIfResult>(plan?.confirmed && activeCode ? '/what-if' : null, { code: activeCode, action, grade });
+
   if (!dataset) return null;
 
-  if (!plan) {
+  if (!plan?.confirmed) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
         <Lock className="mx-auto h-10 w-10 text-sky-600" />
@@ -47,10 +48,6 @@ export function WhatIfPage() {
       </div>
     );
   }
-
-  const activeCode =
-    selectedCode && dataset.catalog.some((c) => c.code === selectedCode) ? selectedCode : defaultCode;
-  const sim = activeCode ? simulateWhatIf(dataset, plan, activeCode, action, grade) : null;
 
   return (
     <div className="space-y-6">

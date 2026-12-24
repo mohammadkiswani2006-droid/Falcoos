@@ -1,22 +1,24 @@
 // Direct schedule permalink (/schedule/:scheduleId) enforcing cross-student access control (Condition 3 & Privacy hint):
 // "Log in as one student, and try to open another student's schedule with a direct link."
-import { ArrowLeft, Lock, ShieldAlert, Users } from 'lucide-react';
+import { ArrowLeft, Lock, ShieldAlert } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { CitationCard } from '../components/CitationCard';
+import { Loading } from '../components/Loading';
 import { TimetableGrid } from '../components/TimetableGrid';
-import { cite } from '../lib/citations';
+import { useApi } from '../lib/api';
 import { pick } from '../lib/i18n';
-import { ACTORS, useAppStore } from '../store/useAppStore';
+import type { SavedSchedule } from '../lib/types';
+import { useAppStore } from '../store/useAppStore';
 
 export function DirectSchedulePage() {
   const { scheduleId = '' } = useParams();
-  const { lang, currentActorId, switchActor, dataset, getScheduleAuthorized } = useAppStore();
+  const { lang, me, dataset } = useAppStore();
+  const { data: record, status } = useApi<SavedSchedule>(`/schedules/${encodeURIComponent(scheduleId)}`);
+  const privacyCite = dataset?.quotes.Privacy;
 
-  const authResult = getScheduleAuthorized(scheduleId);
-  const currentActor = ACTORS.find((a) => a.id === currentActorId) ?? ACTORS[0];
-  const privacyCite = dataset ? cite(dataset.guide, 'PRIVACY') : null;
+  if (status === null || !me) return <Loading lang={lang} />;
 
-  if (authResult.status === 'forbidden') {
+  if (status === 403) {
     return (
       <div className="mx-auto max-w-xl rounded-2xl border-2 border-rose-300 bg-white p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-3 text-rose-700">
@@ -32,13 +34,13 @@ export function DirectSchedulePage() {
         </div>
         <p className="text-xs text-slate-700 leading-relaxed">
           {lang === 'ar'
-            ? `الجلسة الحالية (${pick(currentActor.pseudonym, lang)}) لا تملك صلاحية قراءة الجدول المطلوب (${scheduleId}). كل طالب يرى بياناته وجدوله فقط وفق المادة 20 من دليل التسجيل.`
-            : `Your active session (${pick(currentActor.pseudonym, lang)}) does not own schedule "${scheduleId}". Each student sees strictly their own data under Article 20.`}
+            ? `الجلسة الحالية (${pick(me.pseudonym, lang)}) لا تملك صلاحية قراءة الجدول المطلوب (${scheduleId}). كل طالب يرى بياناته وجدوله فقط وفق المادة 20 من دليل التسجيل.`
+            : `Your active session (${pick(me.pseudonym, lang)}) does not own schedule "${scheduleId}". Each student sees strictly their own data under Article 20.`}
         </p>
         {privacyCite && <CitationCard citation={privacyCite} lang={lang} />}
         <div className="pt-2">
           <Link
-            to="/schedule"
+            to="/"
             className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
           >
             <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
@@ -49,22 +51,19 @@ export function DirectSchedulePage() {
     );
   }
 
-  if (authResult.status === 'not_found') {
+  if (!record) {
     return (
       <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 text-center">
         <Lock className="mx-auto h-8 w-8 text-slate-400" />
         <h2 className="mt-2 font-bold text-base text-slate-900">
           {lang === 'ar' ? 'الجدول غير موجود' : 'Schedule not found'}
         </h2>
-        <Link to="/schedule" className="mt-3 inline-block text-xs font-bold text-[#0E3D68]">
+        <Link to="/" className="mt-3 inline-block text-xs font-bold text-[#0E3D68]">
           {lang === 'ar' ? 'العودة' : 'Go back'}
         </Link>
       </div>
     );
   }
-
-  const { record } = authResult;
-  const otherStudent = record.ownerId === 'student-a' ? 'student-b' : 'student-a';
 
   return (
     <div className="space-y-5">
@@ -78,18 +77,6 @@ export function DirectSchedulePage() {
             </h2>
           </div>
 
-          {/* 1-click Privacy Demo button: switch to another student while staying on this direct URL! */}
-          <button
-            onClick={() => switchActor(otherStudent)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
-          >
-            <Users className="h-4 w-4 text-amber-700" />
-            <span>
-              {lang === 'ar'
-                ? 'اختبار الخصوصية: بدّل لطالب آخر على هذا الرابط المباشر'
-                : 'Privacy Test: Switch to another student on this direct URL'}
-            </span>
-          </button>
         </div>
       </div>
 

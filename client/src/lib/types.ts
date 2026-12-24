@@ -1,8 +1,6 @@
-// Shared data shapes between every part of the system.
+// The JSON shapes the server sends. They match server/src/SmartAdvisor.Api/Views.cs.
 
 export type Day = 'Sat' | 'Sun' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri';
-export const ALL_DAYS: Day[] = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-export const WEEK_DAYS: Day[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
 
 export type Bi = { ar: string; en: string };
 
@@ -10,17 +8,14 @@ export interface Course {
   code: string;
   name: string;
   credits: number;
-  prerequisites: string[]; // course codes
+  prerequisites: string[];
   minCompletedHours: number | null; // from tokens like "90CH"
   corequisites: string[];
-  difficulty: number | null;
-  year: number | null;
-  category: string | null;
+  difficulty: number;
   notes: string;
 }
 
 export interface Section {
-  term: string;
   code: string;
   name: string;
   credits: number | null;
@@ -30,27 +25,26 @@ export interface Section {
   end: number | null;
   room: string;
   instructor: string;
-  seats: number | null; // null = unknown / not listed
-}
-
-export interface GuideArticle {
-  number: number;
-  title: string;
-  chapter: string;
-  page: number;
-  sentences: string[];
+  seats: number | null; // null = not listed
 }
 
 export interface DataIssue {
   level: 'error' | 'warning' | 'info';
-  row?: number;
+  row?: number | null;
   message: Bi;
+}
+
+export interface Citation {
+  article: number;
+  page: number | null;
+  title: string;
+  quote: string | null; // exact sentence from the guide in use, or null if it has none
 }
 
 export interface Dataset {
   catalog: Course[];
   sections: Section[];
-  guide: GuideArticle[];
+  guide: { number: number; title: string; page: number; sentences: string[] }[];
   term: string;
   hasSeats: boolean;
   meta: {
@@ -61,94 +55,83 @@ export interface Dataset {
     catalogIssues: DataIssue[];
     timetableIssues: DataIssue[];
   };
+  quotes: Record<string, Citation | null>;
+}
+
+export type Role = 'student' | 'admin' | 'advisor';
+
+export interface Actor {
+  id: string;
+  role: Role;
+  pseudonym: Bi;
 }
 
 // ---------- Study plan ----------
 
-/** Normalised grade symbol. IP = in progress, EX = exempt, P = pass (no points). */
-export type Grade =
-  | 'A' | 'A-' | 'B+' | 'B' | 'B-' | 'C+' | 'C' | 'C-' | 'D+' | 'D' | 'F'
-  | 'W' | 'I' | 'P' | 'EX' | 'IP';
+/** IP = in progress, P = passed or exempt (no points). */
+export const GRADES = [
+  'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'F', 'W', 'I', 'P', 'IP',
+] as const;
+export type Grade = (typeof GRADES)[number];
 
 export interface PlanEntry {
   id: string;
   rawCode: string;
-  code: string | null; // catalog code after matching (null = unresolved)
+  code: string | null; // null = not in the catalog
   rawName: string;
   credits: number | null;
   rawGrade: string;
-  grade: Grade | null; // null = not taken yet / unreadable (see question)
-  /** For cells like "تدرس/هـ": an earlier failed attempt that still counts in the GPA. */
-  previousGrade?: Grade | null;
+  grade: Grade | null; // null = could not be read, so there is a question about it
   term: string;
-  requirement?: string; // plan section (report layout)
-  note?: string;
 }
-
-export type QuestionKind =
-  | 'code_fuzzy'
-  | 'code_unknown'
-  | 'grade_unreadable'
-  | 'grade_unknown'
-  | 'grade_compound'
-  | 'credits_mismatch'
-  | 'gpa_mismatch'
-  | 'hours_mismatch'
-  | 'injection';
 
 export interface PlanQuestion {
   id: string;
-  kind: QuestionKind;
-  entryId?: string;
   message: Bi;
   options: { value: string; label: Bi }[];
-  answer?: string;
 }
 
-export interface PlanRequirement {
-  name: string;
-  required: number | null;
-  printedCompleted: number | null;
-}
-
-export interface ParsedPlan {
-  format: 'table' | 'report' | 'ocr' | 'manual';
+export interface StudentPlan {
   fileName: string;
-  entries: PlanEntry[];
-  requirements: PlanRequirement[];
   printedGPA: number | null;
   printedHours: number | null;
-  planHours: number | null;
-  currentTerm: string | null;
-  redactions: { name: boolean; id: boolean };
-  suspicious: string[]; // lines that look like instructions — kept as data, never obeyed
-  rawText: string; // redacted text, for transparency
-}
-
-export interface ConfirmedPlan {
+  requirements: { name: string; required: number }[];
   entries: PlanEntry[];
-  requirements: PlanRequirement[];
-  planHours: number;
-  confirmedAt: string;
-  fileName: string;
+  questions: PlanQuestion[]; // only the ones that still need an answer
+  answered: number;
+  notes: string[];
+  confirmed: boolean;
+  record: {
+    gpa: number | null;
+    completedHours: number;
+    planHours: number;
+    probation: boolean;
+    inProgress: number;
+    passedCourses: number;
+  };
 }
 
-// ---------- Rules & eligibility ----------
+// ---------- Rules and schedules ----------
 
 export type RuleCode = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9';
 
-export interface Citation {
-  article: number;
-  page: number | null;
-  title: string;
-  quote: string | null; // exact sentence from the guide, or null if the guide has none
-}
+export const RULE_LABELS: Record<RuleCode, { ar: string; en: string; article: string }> = {
+  R1: { ar: 'المتطلب السابق ناجح بتقدير D أو أعلى', en: 'Prerequisite passed with D or higher', article: '6' },
+  R2: { ar: 'المتطلب المتزامن ناجح أو في الجدول نفسه', en: 'Corequisite passed or in the same schedule', article: '7' },
+  R3: { ar: 'لا تعارض بين المحاضرات ولو بدقيقة', en: 'No overlapping lectures, not even by a minute', article: '9' },
+  R4: { ar: 'العبء بين 12 و18 ساعة (12 كحد أقصى تحت الإنذار)', en: '12–18 credit hours (max 12 on probation)', article: '3، 4، 5' },
+  R5: { ar: 'في الشعبة مقعد شاغر', en: 'Section has a free seat', article: '10' },
+  R6: { ar: 'المادة مطروحة هذا الفصل', en: 'Course offered this term', article: '8' },
+  R7: { ar: 'لا إعادة لمادة ناجحة بـ C أو أعلى', en: 'No repeating a course passed with C or higher', article: '12' },
+  R8: { ar: 'شعبة واحدة لكل مادة', en: 'One section per course', article: '10' },
+  R9: { ar: 'مادتان صعبتان كحد أقصى (واحدة تحت الإنذار)', en: 'At most two hard courses (one on probation)', article: '11' },
+};
 
 export interface Reason {
-  rule: RuleCode | 'REQ' | 'IP' | 'DATA';
+  rule: RuleCode | 'DATA';
   ok: boolean;
   message: Bi;
-  citation?: Citation | null;
+  citation: Citation | null;
 }
 
 export type EligibilityStatus = 'allowed' | 'conditional' | 'blocked' | 'passed' | 'in_progress';
@@ -159,28 +142,6 @@ export interface Eligibility {
   reasons: Reason[];
   isRetake: boolean;
   requiresCoreqs: string[]; // codes that must be in the same schedule
-  conditionalOn: string[]; // prerequisites currently in progress
-  alternativeOffer?: { code: string; name: string } | null;
-}
-
-// ---------- Requests & schedules ----------
-
-export interface ParsedRequest {
-  targetCredits: number | null;
-  earliestStart: { minutes: number; hard: boolean } | null;
-  latestEnd: { minutes: number; hard: boolean } | null;
-  freeDays: { day: Day; hard: boolean }[];
-  include: { code: string; hard: boolean }[];
-  exclude: string[];
-  preferEasy: boolean;
-  injection: boolean;
-  understood: UnderstoodItem[];
-}
-
-export interface UnderstoodItem {
-  kind: 'condition' | 'preference' | 'refused' | 'unknown' | 'info';
-  text: Bi;
-  source: string;
 }
 
 export interface ScheduledSection {
@@ -194,16 +155,53 @@ export interface ScheduleOption {
   id: string;
   items: ScheduledSection[];
   credits: number;
-  score: number;
   preferenceNotes: Bi[];
   explanation: Reason[];
   requiresAdvisorApproval: boolean;
+  sections: { courseCode: string; sectionNumber: string }[];
 }
 
 export interface ScheduleResult {
-  request: ParsedRequest;
+  understood: { kind: 'condition' | 'preference' | 'refused' | 'unknown'; text: Bi }[];
   options: ScheduleOption[];
   notes: Bi[];
   refused: Bi[];
-  limits: { min: number; max: number; hardMax: number; probation: boolean };
+}
+
+export interface SavedSchedule {
+  id: string;
+  ownerId: string;
+  ownerPseudonym: Bi;
+  option: ScheduleOption;
+  requestText: string;
+  gpaAtSubmission: number | null;
+  submittedForReview: boolean;
+  studentConfirmed: boolean;
+  advisorStatus: 'none' | 'pending' | 'approved' | 'rejected';
+  advisorNote: string;
+  createdAt: string;
+}
+
+export interface QaAnswer {
+  found: boolean;
+  refusedInjection: boolean;
+  answer: Bi;
+  citations: Citation[];
+}
+
+export type WhatIfAction = 'postpone' | 'fail' | 'grade';
+
+export interface WhatIfResult {
+  target: Course;
+  currentGpa: number | null;
+  projectedGpa: number | null;
+  currentHours: number;
+  projectedHours: number;
+  entersProbation: boolean;
+  leavesProbation: boolean;
+  linkedCoreqs: Course[];
+  blockedChain: { course: Course; depth: number; via: Course; offeredThisTerm: boolean }[];
+  termDelayEstimate: number;
+  summary: Bi[];
+  citations: Citation[];
 }

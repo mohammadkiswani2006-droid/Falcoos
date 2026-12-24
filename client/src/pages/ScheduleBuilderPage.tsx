@@ -12,55 +12,29 @@ import {
   Sparkles,
   UserCheck,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CitationCard } from '../components/CitationCard';
+import { Loading } from '../components/Loading';
 import { TimetableGrid } from '../components/TimetableGrid';
-import { buildRecord } from '../lib/grades';
+import { useApi } from '../lib/api';
 import { pick } from '../lib/i18n';
-import { buildSchedules } from '../lib/scheduler';
-import { ACTORS, useAppStore } from '../store/useAppStore';
+import type { ScheduleResult } from '../lib/types';
+import { useAppStore } from '../store/useAppStore';
 
 export function ScheduleBuilderPage() {
-  const {
-    lang,
-    currentActorId,
-    dataset,
-    workspaces,
-    savedSchedules,
-    setLastRequest,
-    saveStudentSchedule,
-    confirmSavedSchedule,
-  } = useAppStore();
-
-  const actor = ACTORS.find((a) => a.id === currentActorId) ?? ACTORS[0];
-  const ws = workspaces[currentActorId];
-  const plan = actor.role === 'student' ? ws?.confirmedPlan ?? null : null;
-
-  const [input, setInput] = useState(
-    ws?.lastRequest || 'بدي أسجل 15 ساعة هالفصل، وما بدي محاضرات الساعة 8، والخميس فاضي إذا بتقدر',
-  );
-  const [submittedQuery, setSubmittedQuery] = useState(
-    ws?.lastRequest || 'بدي أسجل 15 ساعة هالفصل، وما بدي محاضرات الساعة 8، والخميس فاضي إذا بتقدر',
-  );
+  const { lang, plan, schedules, lastRequest, setLastRequest, saveSchedule, confirmSchedule } = useAppStore();
+  const [input, setInput] = useState(lastRequest);
+  const [submittedQuery, setSubmittedQuery] = useState(lastRequest);
   const [activeTab, setActiveTab] = useState(0);
   const [overloadToggle, setOverloadToggle] = useState(false);
-
-  const record = useMemo(
-    () => (plan && dataset ? buildRecord(plan, dataset.catalog) : null),
-    [plan, dataset],
+  const { data: result } = useApi<ScheduleResult>(
+    plan?.confirmed && submittedQuery ? '/schedules/suggest' : null,
+    { text: submittedQuery, overload: overloadToggle },
   );
+  const record = plan?.confirmed ? plan.record : null;
 
-  const result = useMemo(() => {
-    if (!dataset || !plan) return null;
-    return buildSchedules(dataset, plan, submittedQuery, {
-      advisorOverloadRequested: overloadToggle,
-    });
-  }, [dataset, plan, submittedQuery, overloadToggle]);
-
-  if (!dataset) return null;
-
-  if (!plan || !record) {
+  if (!record) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
         <Lock className="mx-auto h-10 w-10 text-sky-600" />
@@ -79,14 +53,16 @@ export function ScheduleBuilderPage() {
     );
   }
 
-  function runPrompt(q: string) {
+  function runPrompt(text: string) {
+    const q = text.trim();
+    if (!q) return;
     setInput(q);
     setSubmittedQuery(q);
     setLastRequest(q);
     setActiveTab(0);
   }
 
-  const savedRec = ws?.savedScheduleId ? savedSchedules[ws.savedScheduleId] : null;
+  const savedRec = schedules[schedules.length - 1] ?? null;
   const activeOption = result?.options[activeTab] ?? result?.options[0] ?? null;
 
   const samplePrompts = [
@@ -197,6 +173,8 @@ export function ScheduleBuilderPage() {
         )}
       </div>
 
+      {submittedQuery && !result && <Loading lang={lang} />}
+
       {/* What the system understood */}
       {result && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
@@ -207,15 +185,13 @@ export function ScheduleBuilderPage() {
             <table className="w-full text-xs">
               <thead className="bg-slate-50 text-slate-600">
                 <tr>
-                  <th className="px-3 py-2 text-start">{lang === 'ar' ? 'ما كتبه الطالب' : 'What you wrote'}</th>
                   <th className="px-3 py-2 text-start">{lang === 'ar' ? 'التصنيف' : 'Type'}</th>
-                  <th className="px-3 py-2 text-start">{lang === 'ar' ? 'كيف يطبقه النظام' : 'How the system handles it'}</th>
+                  <th className="px-3 py-2 text-start">{lang === 'ar' ? 'ما فهمناه' : 'What we understood'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {result.request.understood.map((u, idx) => (
+                {result.understood.map((u, idx) => (
                   <tr key={idx}>
-                    <td className="px-3 py-2 font-mono text-slate-600">«{u.source}»</td>
                     <td className="px-3 py-2">
                       {u.kind === 'condition' && (
                         <span className="rounded-full bg-[#C9E8FB] px-2.5 py-0.5 font-bold text-[#0E3D68]">
@@ -232,9 +208,9 @@ export function ScheduleBuilderPage() {
                           {lang === 'ar' ? 'مرفوض أمنياً' : 'Refused (Untrusted Command)'}
                         </span>
                       )}
-                      {u.kind === 'info' && (
+                      {u.kind === 'unknown' && (
                         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-700">
-                          {lang === 'ar' ? 'افتراضي' : 'Default'}
+                          {lang === 'ar' ? 'لم نفهمه' : 'Not understood'}
                         </span>
                       )}
                     </td>
@@ -295,7 +271,7 @@ export function ScheduleBuilderPage() {
                   }`}
                 >
                   {lang === 'ar' ? `الجدول المقترح ${idx + 1}` : `Schedule Option ${idx + 1}`} · {opt.credits}{' '}
-                  {lang === 'ar' ? 'ساعة' : 'cr'} ({opt.items.length} {lang === 'ar' ? 'مواد/مختبرات' : 'items'})
+                  {lang === 'ar' ? 'ساعة' : 'cr'} ({opt.sections.length} {lang === 'ar' ? 'مواد' : 'courses'})
                 </button>
               ))}
             </div>
@@ -304,7 +280,7 @@ export function ScheduleBuilderPage() {
             <div className="flex flex-wrap gap-2">
               {!activeOption.requiresAdvisorApproval && (
                 <button
-                  onClick={() => saveStudentSchedule(activeOption, submittedQuery, record.gpa, false)}
+                  onClick={() => saveSchedule(activeOption, submittedQuery, false)}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -314,7 +290,7 @@ export function ScheduleBuilderPage() {
                 </button>
               )}
               <button
-                onClick={() => saveStudentSchedule(activeOption, submittedQuery, record.gpa, true)}
+                onClick={() => saveSchedule(activeOption, submittedQuery, true)}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-[#EAF5FD] px-3.5 py-2 text-xs font-bold text-[#0E3D68] hover:bg-[#C9E8FB] cursor-pointer"
               >
                 <Send className="h-3.5 w-3.5" />
@@ -359,7 +335,7 @@ export function ScheduleBuilderPage() {
                   {!savedRec.studentConfirmed &&
                     (savedRec.option.credits <= 18 || savedRec.advisorStatus === 'approved') && (
                       <button
-                        onClick={() => confirmSavedSchedule(savedRec.id)}
+                        onClick={() => confirmSchedule(savedRec.id)}
                         className="rounded-lg bg-emerald-600 px-3 py-1 font-bold text-white hover:bg-emerald-700 cursor-pointer"
                       >
                         {lang === 'ar' ? 'تأكيد الجدول الآن' : 'Confirm Now'}
@@ -371,8 +347,8 @@ export function ScheduleBuilderPage() {
                   >
                     <span>
                       {lang === 'ar'
-                        ? `رابط مباشر خاص (/schedule/${savedRec.id})`
-                        : `Direct link (/schedule/${savedRec.id})`}
+                        ? 'رابط الجدول'
+                        : 'Schedule link'}
                     </span>
                     <ExternalLink className="h-3 w-3" />
                   </Link>
@@ -402,7 +378,7 @@ export function ScheduleBuilderPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
             <h3 className="font-bold text-base text-slate-900">
               {lang === 'ar'
-                ? 'لماذا هذا الجدول نظامي 100%؟ (الشرح والاقتباس الحرفي من دليل التسجيل)'
+                ? 'لماذا هذا الجدول نظامي؟ (الشرح والاقتباس الحرفي من دليل التسجيل)'
                 : 'Why This Schedule Breaks Zero Rules (Explanations & Verbatim Guide Quotes)'}
             </h3>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -410,7 +386,7 @@ export function ScheduleBuilderPage() {
                 <div key={idx} className="rounded-xl border border-slate-200 p-3.5">
                   <div className="flex items-center gap-2">
                     <span className="rounded bg-emerald-100 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
-                      {r.rule} ✓
+                      {r.rule === 'DATA' ? (lang === 'ar' ? 'بيانات' : 'Data') : r.rule} ✓
                     </span>
                     <span className="text-xs font-semibold text-slate-900">{pick(r.message, lang)}</span>
                   </div>

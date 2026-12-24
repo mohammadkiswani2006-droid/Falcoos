@@ -9,7 +9,7 @@ public static class DataServices
     public static IServiceCollection AddData(this IServiceCollection services, string connectionString) =>
         services
             .AddDbContext<AdvisorDbContext>(o => o.UseSqlite(connectionString))
-            .AddScoped<ITermRepository, TermRepository>();
+            .AddScoped<IAdvisorRepository, AdvisorRepository>();
 
     public static async Task CreateDatabaseAsync(IServiceProvider services)
     {

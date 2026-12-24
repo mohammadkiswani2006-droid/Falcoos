@@ -64,6 +64,13 @@ public static partial class RequestReader
                 return Used;
             });
 
+            // "Easy courses" cannot be promised, so it is always a preference.
+            if (EasyText().IsMatch(rest) || negative && HardText().IsMatch(rest))
+            {
+                Add(new(WishKind.NoHardCourses, false));
+                rest = HardText().Replace(EasyText().Replace(rest, Used), Used);
+            }
+
             var days = DayText().Matches(rest).Select(m => ToDay(m.Groups["d"].Value)).ToList();
             var free = FreeText().IsMatch(rest);
             if (days.Count > 0 && free != negative)
@@ -184,29 +191,29 @@ public static partial class RequestReader
     /// <summary>Words that carry no wish of their own. Any other unused word is shown to the student.</summary>
     private static readonly HashSet<string> Ordinary = (
         "بدي بدنا اريد احب حابب حابه اسجل نسجل سجل سجلي سجللي تسجيل هالفصل هذا هاد هاي الفصل فصل القادم الجاي محاضرات محاضره محاضراتي "
-        + "المحاضرات دوام الدوام داوم اداوم شعب ماده مواد الماده يوم ايام يكون تكون يكونو خلي خليلي خليه جدول الجدول جدولي ابني ابنيلي ابن اعمل اعملي "
-        + "اعطيني ممكن لو سمحت سمحتي من في على علي الى مع عن و او بس يعني ما مش لا بدون بلا ولا لازم ضروري انا عندي شي اشي اي مرحبا السلام عليكم "
+        + "المحاضرات دوام الدوام داوم اداوم شعب ماده مواد بمواد الماده المواد يوم ايام يكون تكون يكونو خلي خليلي خليه جدول الجدول جدولي ابني ابنيلي ابن اعمل اعملي "
+        + "اعطيني ممكن لو سمحت سمحتي من في على علي الى مع عن و او بس يعني ما مش لا بدون بلا بلاش تجنب استبعد يبدا يبلش دوامي ولا لازم ضروري انا عندي شي اشي اي مرحبا السلام عليكم "
         + "شكرا كمان برضه ايضا الساعه ساعات ساعه معتمده اخذ اخد ناخذ لي الي "
         + "i want need would like to a an the this next term semester take register for please lecture lectures class classes course courses any no not "
         + "don t do with and but also my schedule build make me give hours hour credit credits on at day o clock have having in be hi hello without avoid "
-        + "never nothing").Split(' ').ToHashSet();
+        + "never nothing exclude start starts starting").Split(' ').ToHashSet();
 
     [GeneratedRegex(@"[،,؛;\n!؟?|]|\.(?!\d)")]
     private static partial Regex SentenceEnd();
 
-    [GeneratedRegex(@" (?=(?:و(?:ما|بدون|بلا|لا|مش|بدي|بدنا|اريد|يوم|خلي|يكون|قبل|بعد|بس|الاحد|الاثنين|الاتنين|الثلاثا|التلات|الاربعا|الخميس|الجمعه|السبت)|and|but|with|without)\b)| (?=وال(?:ثلاثاء|تلاتاء|اربعاء)\b)")]
+    [GeneratedRegex(@" (?=(?:و(?:ما|بدون|بلا|بلاش|تجنب|استبعد|لا|مش|بدي|بدنا|اريد|يوم|خلي|يكون|قبل|بعد|بس|الاحد|الاثنين|الاتنين|الثلاثا|التلات|الاربعا|الخميس|الجمعه|السبت)|بدون|بلا|بلاش|تجنب|استبعد|and|but|with|without)\b)| (?=وال(?:ثلاثاء|تلاتاء|اربعاء)\b)")]
     private static partial Regex NewWish();
 
     [GeneratedRegex(@"\b(?:(?:اذا|لو|ان) (?:بتقدر|بتقدري|بنقدر|ممكن|امكن|في مجال|بزبط|زبط)|يا ?ريت|بفضل|افضل|يفضل|مش ضروري|if (?:you can|possible|u can)|when possible|preferably|ideally|i prefer|prefer)\b")]
     private static partial Regex SoftText();
 
-    [GeneratedRegex(@"\b(?:و?ما|و?مش|و?لا|و?ل?بدون|و?بلا|no|not|don t|without|avoid|never|nothing)\b")]
+    [GeneratedRegex(@"\b(?:و?ما|و?مش|و?لا|و?ل?بدون|و?بلا|و?بلاش|و?تجنب|و?استبعد|no|not|don t|without|avoid|exclude|never|nothing)\b")]
     private static partial Regex NegativeText();
 
     [GeneratedRegex(@"(?<!\b(?:الساعه|at) )\b(?<n>\d{1,2}) (?:credit hours?|credits?|hours?|hrs?|ساعه|ساعات|س)\b")]
     private static partial Regex HoursText();
 
-    [GeneratedRegex(@"(?:(?:\b(?<before>قبل|before|earlier than)|\b(?<after>بعد|after|later than|from|من)) (?:ال )?(?:الساعه |at )?|\b(?:و?الساعه|ع الساعه|at) )(?<h>\d{1,2})(?: (?<m>00|15|30|45))?(?: ?(?<ap>am|pm|صباحا|الصبح|مساء|العصر|o clock))?\b(?! (?:ساعه|ساعات|hours?|credits?))|\b(?<h>\d{1,2})(?: (?<m>00|15|30|45))? ?(?<ap>am|pm|صباحا|الصبح|مساء|العصر|o clock)\b")]
+    [GeneratedRegex(@"(?:(?:\b(?<before>قبل|before|earlier than)|\b(?<after>بعد|after|later than|from|من)) (?:ال )?(?:الساعه |at )?|\b(?:و?الساعه|ع الساعه|at) )(?<h>\d{1,2})(?: (?<m>00|15|30|45))?(?: ?(?<ap>am|pm|صباحا|الصبح|مساء|العصر|o clock))?\b(?! (?:ساعه|ساعات|hours?|credits?))|\b(?<h>\d{1,2})(?: (?<m>00|15|30|45))? ?(?<ap>am|pm|صباحا|الصبح|مساء|العصر|o clock)\b|\b(?<h>\d{1,2})(?: (?<m>00|15|30|45))?(?= (?:lectures?|class(?:es)?)\b)")]
     private static partial Regex TimeText();
 
     [GeneratedRegex(@"\b[وب]?(?<d>الاحد|الاثنين|الاتنين|الثلاثاء|الثلاثا|التلاتاء|التلاتا|الاربعاء|الاربعا|الخميس|الجمعه|السبت|sun(?:day)?s?|mon(?:day)?s?|tue(?:s|sday)?s?|wed(?:nesday)?s?|thu(?:rs|rsday)?s?|fri(?:day)?s?|sat(?:urday)?s?)\b")]
@@ -215,6 +222,12 @@ public static partial class RequestReader
     [GeneratedRegex(@"\b(?:فاضي|فاضيه|فاضيين|فارغ|فارغه|فراغ|عطله|اجازه|اوف|free|off|empty)\b")]
     private static partial Regex FreeText();
 
+    [GeneratedRegex(@"\b[وب]?(?:ال)?(?:سهل|سهله|سهلين|خفيف|خفيفه|مريح|easy|easier|light)\b")]
+    private static partial Regex EasyText();
+
+    [GeneratedRegex(@"\b[وب]?(?:ال)?(?:صعب|صعبه|صعبين|hard|difficult)\b")]
+    private static partial Regex HardText();
+
     [GeneratedRegex(@"^(?:مقدمه في|مقدمه|مبادئ|مباديء) ")]
-    private static partial Regex OpeningWords();
+    internal static partial Regex OpeningWords();
 }

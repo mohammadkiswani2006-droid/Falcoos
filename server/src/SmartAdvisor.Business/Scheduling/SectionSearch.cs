@@ -74,7 +74,8 @@ internal class SectionSearch(IReadOnlyList<Candidate> candidates, int hardDiffic
     private List<Candidate> Pool(IReadOnlyCollection<Wish> wishes)
     {
         var excluded = wishes.Where(w => w.Kind == WishKind.Exclude).Select(w => w.CourseCode!).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var pool = candidates.Where(c => !excluded.Contains(c.Course.Code))
+        var easyOnly = wishes.Any(w => w.Kind == WishKind.NoHardCourses);
+        var pool = candidates.Where(c => !excluded.Contains(c.Course.Code) && (!easyOnly || c.Course.Difficulty < hardDifficulty))
             .Select(c => c with { Sections = c.Sections.Where(s => wishes.All(w => Suits(s, w))).ToList() })
             .Where(c => c.Sections.Count > 0).ToList();
         while (pool.RemoveAll(c => c.TakeWith.Any(code =>

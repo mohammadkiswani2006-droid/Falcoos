@@ -1,49 +1,28 @@
 // Ascend-style Overview Dashboard (Home):
 // - 4 soft sky-slate KPI tiles (GPA, Allowed This Term, Courses Completed, Credits Completed)
-// - Left/Start vertical timeline card ("Suggested Schedule" / "جدولي المقترح") with sky-blue blocks & red indicator line
+// - Left/Start card with the first lectures of the last saved schedule
 // - Main 2x2 visual Course Cards grid ("Your Eligible Courses" + "See all >")
 // - Bottom "Explore More Courses" horizontal card strip
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Sparkles, Upload } from 'lucide-react';
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { CourseCover } from '../components/CourseCover';
-import { buildRecord } from '../lib/grades';
-import { evaluateAllCourses } from '../lib/rules';
-import { buildSchedules } from '../lib/scheduler';
+import { useApi } from '../lib/api';
 import { fmtTime } from '../lib/text';
-import { ACTORS, useAppStore } from '../store/useAppStore';
+import type { Eligibility } from '../lib/types';
+import { useAppStore } from '../store/useAppStore';
 
 export function HomePage() {
-  const { lang, currentActorId, dataset, workspaces, savedSchedules } = useAppStore();
-
-  const actor = ACTORS.find((a) => a.id === currentActorId) ?? ACTORS[0];
-  const ws = workspaces[currentActorId];
-  const plan = actor.role === 'student' ? ws?.confirmedPlan ?? null : null;
-
-  const record = useMemo(
-    () => (plan && dataset ? buildRecord(plan, dataset.catalog) : null),
-    [plan, dataset],
-  );
-
-  const eligList = useMemo(
-    () => (plan && dataset ? evaluateAllCourses(dataset, plan) : []),
-    [plan, dataset],
-  );
-
-  // Active schedule for the vertical timeline: saved schedule if any, otherwise instant default suggestion!
-  const previewSchedule = useMemo(() => {
-    if (!dataset || !plan) return null;
-    if (ws?.savedScheduleId && savedSchedules[ws.savedScheduleId]) {
-      return savedSchedules[ws.savedScheduleId].option;
-    }
-    const res = buildSchedules(dataset, plan, ws?.lastRequest || '');
-    return res.options[0] ?? null;
-  }, [dataset, plan, ws, savedSchedules]);
+  const { lang, dataset, plan: anyPlan, schedules } = useAppStore();
+  const plan = anyPlan?.confirmed ? anyPlan : null;
+  const record = plan?.record ?? null;
+  const { data: elig } = useApi<Eligibility[]>(plan ? '/eligibility' : null);
+  const eligList = elig ?? [];
+  const savedSchedule = schedules[schedules.length - 1]?.option;
 
   if (!dataset) return null;
 
   const allowedCourses = eligList.filter((e) => e.status === 'allowed' || e.status === 'conditional');
-  const completedCount = record ? [...record.byCode.values()].filter((s) => s.passed).length : 0;
+  const completedCount = record?.passedCourses ?? 0;
 
   // Pick 4 featured cards for "Your Courses" and 4 for "Explore More Courses"
   const featured = plan
@@ -73,11 +52,9 @@ export function HomePage() {
     ? eligList.filter((e) => !featured.some((f) => f.course.code === e.course.code)).slice(0, 4).map((e) => e.course)
     : dataset.catalog.slice(4, 8));
 
-  // Build timeline slots from the active schedule (picking Sun/Tue/Thu or all timed sections sorted by start)
-  const timelineSlots = (previewSchedule?.items ?? [])
+  const timelineSlots = (savedSchedule?.items ?? [])
     .filter((it) => it.section.start != null && it.section.end != null)
-    .sort((a, b) => (a.section.start ?? 0) - (b.section.start ?? 0))
-    .slice(0, 4);
+    .sort((a, b) => (a.section.start ?? 0) - (b.section.start ?? 0));
 
   const ArrowChevron = lang === 'ar' ? ChevronLeft : ChevronRight;
 
@@ -115,7 +92,7 @@ export function HomePage() {
               {lang === 'ar' ? 'المواد المتاحة هذا الفصل' : 'Allowed This Term'}
             </div>
             <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-              {plan ? String(allowedCourses.length).padStart(2, '0') : String(dataset.catalog.length).padStart(2, '0')}
+              {elig ? allowedCourses.length : '—'}
             </div>
           </div>
 
@@ -124,7 +101,7 @@ export function HomePage() {
               {lang === 'ar' ? 'المواد المنجزة' : 'Courses Completed'}
             </div>
             <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-              {plan ? String(completedCount).padStart(2, '0') : '00'}
+              {plan ? completedCount : '—'}
             </div>
           </div>
 
@@ -133,7 +110,7 @@ export function HomePage() {
               {lang === 'ar' ? 'الساعات المنجزة' : 'Credits Completed'}
             </div>
             <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-              {record ? `${record.completedHours}/${record.planHours}` : `0/132`}
+              {record ? `${record.completedHours}/${record.planHours}` : '—'}
             </div>
           </div>
         </div>
@@ -145,7 +122,7 @@ export function HomePage() {
         <div className="lg:col-span-4 flex flex-col">
           <div className="flex items-center justify-between mb-3.5">
             <h3 className="text-base font-bold text-slate-900">
-              {lang === 'ar' ? 'جدولي المقترح' : "Today's Schedule"}
+              {lang === 'ar' ? 'جدولي المحفوظ' : 'My Saved Schedule'}
             </h3>
             <Link
               to="/schedule"
@@ -159,47 +136,21 @@ export function HomePage() {
           <div className="flex-1 rounded-2xl bg-white p-5 border border-slate-200/70 shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
             {timelineSlots.length > 0 ? (
               <div className="relative space-y-3">
-                {['08:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00'].map((hourLabel, idx) => {
-                  const slot = timelineSlots[idx];
-                  const isHighlighted = idx === 1;
-                  return (
-                    <div key={hourLabel} className="relative flex items-start gap-3 min-h-[54px]">
-                      <span className="w-11 shrink-0 pt-1 font-mono text-[11px] text-slate-400">
-                        {slot ? fmtTime(slot.section.start) : hourLabel}
-                      </span>
-                      <div className="relative flex-1">
-                        {/* Signature red time-indicator line on the highlighted slot */}
-                        {isHighlighted && (
-                          <div className="absolute -top-1.5 inset-x-0 z-10 h-[2px] rounded-full bg-rose-500" />
-                        )}
-                        {slot ? (
-                          <div
-                            className={`rounded-xl px-3.5 py-2.5 transition ${
-                              isHighlighted
-                                ? 'bg-[#BCE4FA] text-[#0E3D68]'
-                                : 'bg-[#EAF5FD] text-slate-800'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between text-[11px] text-slate-500">
-                              <span className="font-mono">{slot.course.code}</span>
-                              <span>
-                                {lang === 'ar' ? `ش${slot.section.section}` : `s${slot.section.section}`}
-                              </span>
-                            </div>
-                            <div className="mt-0.5 font-bold text-xs leading-snug truncate">
-                              {slot.course.name}
-                            </div>
-                            <div className="mt-0.5 text-[10px] text-slate-500 font-mono">
-                              {slot.section.days.join(' · ')} · {fmtTime(slot.section.start)}–{fmtTime(slot.section.end)}
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="h-10 border-t border-dashed border-slate-100 mt-2" />
-                        )}
+                {timelineSlots.map((slot, idx) => (
+                  <div key={idx} className="flex items-start gap-3">
+                    <span className="w-11 shrink-0 pt-1 font-mono text-[11px] text-slate-500">{fmtTime(slot.section.start)}</span>
+                    <div className="min-w-0 flex-1 rounded-xl bg-[#EAF5FD] px-3.5 py-2.5 text-slate-800">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span className="font-mono">{slot.section.code}</span>
+                        <span>{lang === 'ar' ? `ش${slot.section.section}` : `s${slot.section.section}`}</span>
+                      </div>
+                      <div className="mt-0.5 font-bold text-xs leading-snug truncate">{slot.course.name}</div>
+                      <div className="mt-0.5 text-[10px] text-slate-500 font-mono">
+                        {slot.section.days.join(' · ')} · {fmtTime(slot.section.start)}–{fmtTime(slot.section.end)}
                       </div>
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="flex h-full min-h-[320px] flex-col items-center justify-center text-center px-4">
@@ -207,7 +158,7 @@ export function HomePage() {
                   <CalendarDays className="h-6 w-6" />
                 </div>
                 <div className="mt-3 font-bold text-sm text-slate-900">
-                  {lang === 'ar' ? 'لا يوجد جدول مقترح بعد' : 'No schedule generated yet'}
+                  {lang === 'ar' ? 'لا يوجد جدول محفوظ بعد' : 'No saved schedule yet'}
                 </div>
                 <p className="mt-1 text-xs text-slate-500 leading-relaxed">
                   {lang === 'ar'

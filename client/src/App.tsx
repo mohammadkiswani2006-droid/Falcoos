@@ -1,5 +1,5 @@
 import { Loader2 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/AppLayout';
 import { AdminDataPage } from './pages/AdminDataPage';
@@ -7,14 +7,17 @@ import { DirectSchedulePage } from './pages/DirectSchedulePage';
 import { EligibilityPage } from './pages/EligibilityPage';
 import { GuideQaPage } from './pages/GuideQaPage';
 import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
 import { PlanUploadPage } from './pages/PlanUploadPage';
 import { ScheduleBuilderPage } from './pages/ScheduleBuilderPage';
 import { UnionAdvisorPage } from './pages/UnionAdvisorPage';
 import { WhatIfPage } from './pages/WhatIfPage';
 import { useAppStore } from './store/useAppStore';
 
+const START = { student: '/', admin: '/admin', advisor: '/advisor' } as const;
+
 export function App() {
-  const { lang, dataset, datasetLoading, datasetPreset, loadPresetDataset } = useAppStore();
+  const { lang, status, me, refresh } = useAppStore();
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -22,35 +25,49 @@ export function App() {
   }, [lang]);
 
   useEffect(() => {
-    if (!dataset && !datasetLoading) {
-      loadPresetDataset(datasetPreset === 'report-sample' ? 'report-sample' : 'main');
-    }
-  }, [dataset, datasetLoading, datasetPreset, loadPresetDataset]);
+    refresh();
+  }, [refresh]);
+
+  if (status === 'loading') {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 text-slate-600">
+        <Loader2 className="h-8 w-8 animate-spin text-[#0E3D68]" />
+        <span className="text-sm font-semibold">{lang === 'ar' ? 'جاري التحميل...' : 'Loading...'}</span>
+      </div>
+    );
+  }
+  if (status === 'offline') {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-4 text-center">
+        <p className="text-sm font-semibold text-slate-800">
+          {lang === 'ar' ? 'السيرفر لا يرد. تأكد أنه يعمل ثم حاول مرة أخرى.' : 'The server is not responding. Check that it is running and try again.'}
+        </p>
+        <button onClick={refresh} className="rounded-xl bg-[#0E3D68] px-4 py-2 text-xs font-bold text-white cursor-pointer">
+          {lang === 'ar' ? 'حاول مرة أخرى' : 'Try again'}
+        </button>
+      </div>
+    );
+  }
+  if (!me) return <LoginPage />;
+
+  // The server refuses these requests for other roles anyway. This only avoids showing an empty page.
+  const only = (role: keyof typeof START, page: ReactNode) => (me.role === role ? page : <Navigate to={START[me.role]} replace />);
 
   return (
     <BrowserRouter>
       <AppLayout>
-        {datasetLoading || !dataset ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-600">
-            <Loader2 className="h-8 w-8 animate-spin text-[#0E3D68]" />
-            <span className="text-sm font-semibold">
-              {lang === 'ar' ? 'جاري تحميل بيانات الفصل ودليل التسجيل...' : 'Loading term data & registration guide...'}
-            </span>
-          </div>
-        ) : (
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/admin" element={<AdminDataPage />} />
-            <Route path="/plan" element={<PlanUploadPage />} />
-            <Route path="/eligible" element={<EligibilityPage />} />
-            <Route path="/schedule" element={<ScheduleBuilderPage />} />
-            <Route path="/schedule/:scheduleId" element={<DirectSchedulePage />} />
-            <Route path="/qa" element={<GuideQaPage />} />
-            <Route path="/what-if" element={<WhatIfPage />} />
-            <Route path="/advisor" element={<UnionAdvisorPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        )}
+        <Routes>
+          <Route path="/" element={only('student', <HomePage />)} />
+          <Route path="/plan" element={only('student', <PlanUploadPage />)} />
+          <Route path="/eligible" element={only('student', <EligibilityPage />)} />
+          <Route path="/schedule" element={only('student', <ScheduleBuilderPage />)} />
+          <Route path="/what-if" element={only('student', <WhatIfPage />)} />
+          <Route path="/advisor" element={only('advisor', <UnionAdvisorPage />)} />
+          <Route path="/schedule/:scheduleId" element={<DirectSchedulePage />} />
+          <Route path="/admin" element={<AdminDataPage />} />
+          <Route path="/qa" element={<GuideQaPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </AppLayout>
     </BrowserRouter>
   );

@@ -1,25 +1,97 @@
+using SmartAdvisor.Business.Import;
 using SmartAdvisor.Business.Models;
+using SmartAdvisor.Data.Entities;
 using SmartAdvisor.Data.Repositories;
 
 namespace SmartAdvisor.Business.Services;
 
-public interface ITermService
+public enum SourceFile { Catalog, Timetable, Guide }
+
+public record SourceInfo(string Name, DateTime UploadedAt, IReadOnlyList<RowIssue> Issues);
+
+/// <summary>Everything the admin uploaded, read and ready for the rules.</summary>
+public record ActiveTerm(
+    TermData Data, IReadOnlyDictionary<int, GuideArticle> Guide, IReadOnlyDictionary<SourceFile, SourceInfo> Sources);
+
+/// <param name="Error">Set when the file is rejected. Then the file in use before it stays in use.</param>
+public record UploadResult(string? Error, IReadOnlyList<RowIssue> Issues);
+
+/// <param name="DataFolder">The files received with the project, used until the admin uploads others.</param>
+public record ReceivedData(string DataFolder)
 {
-    Task<TermData> LoadAsync(CancellationToken ct = default);
+    public const string Main = "main", Report = "report-sample";
+
+    public string PathOf(string set, SourceFile file) => Path.Combine(DataFolder, (set, file) switch
+    {
+        (_, SourceFile.Guide) => "guide/registration-guide.md",
+        (Report, SourceFile.Catalog) => "report-sample/catalog.csv",
+        (Report, _) => "report-sample/timetable.csv",
+        (_, SourceFile.Catalog) => "catalog.csv",
+        _ => "timetable_2026-2.csv",
+    });
 }
 
-/// <summary>Turns stored rows into the models that the rules work on.</summary>
-internal class TermService(ITermRepository repository) : ITermService
+public interface ITermService
 {
-    public async Task<TermData> LoadAsync(CancellationToken ct = default)
+    Task<ActiveTerm> LoadAsync();
+    Task<UploadResult> UploadAsync(SourceFile kind, string name, byte[] content);
+    Task UseReceivedAsync(string set);
+}
+
+internal class TermService(IAdvisorRepository repository, ReceivedData received) : ITermService
+{
+    public async Task<ActiveTerm> LoadAsync()
     {
-        var courses = await repository.GetCoursesAsync(ct);
-        var sections = await repository.GetSectionsAsync(ct);
-        return new TermData(
-            courses.Select(c => new Course(c.Code, c.Name, c.CreditHours, c.Difficulty, c.Prerequisites, c.Corequisites, c.RequiredHours)),
-            sections.Select(s => new Section(
-                s.CourseCode, s.SectionNumber,
-                s.Meetings.Select(m => new Meeting(m.Day, m.Start, m.End)).ToList(),
-                s.FreeSeats, s.Room, s.Name, s.CreditHours, s.Department)));
+        var files = await repository.GetFilesAsync();
+        if (files.Count == 0)
+        {
+            await UseReceivedAsync(ReceivedData.Main);
+            files = await repository.GetFilesAsync();
+        }
+
+        StoredFile File(SourceFile kind) => files.Single(f => f.Kind == $"{kind}");
+        SourceInfo Info(SourceFile kind, IReadOnlyList<RowIssue> issues) => new(File(kind).Name, File(kind).UploadedAt, issues);
+
+        var catalog = CatalogFile.Read(File(SourceFile.Catalog).Content);
+        var timetable = TimetableFile.Read(File(SourceFile.Timetable).Content);
+        return new(new TermData(catalog.Items, timetable.Items), GuideFile.Read(File(SourceFile.Guide).Content),
+            new Dictionary<SourceFile, SourceInfo>
+            {
+                [SourceFile.Catalog] = Info(SourceFile.Catalog, catalog.Issues),
+                [SourceFile.Timetable] = Info(SourceFile.Timetable, timetable.Issues),
+                [SourceFile.Guide] = Info(SourceFile.Guide, []),
+            });
     }
+
+    public async Task<UploadResult> UploadAsync(SourceFile kind, string name, byte[] content)
+    {
+        var result = Check(kind, content);
+        if (result.Error is not null) return result;
+        await LoadAsync(); // the other two files must exist before one of them is replaced
+        await repository.SaveFilesAsync(Stored(kind, name, content));
+        return result;
+    }
+
+    public Task UseReceivedAsync(string set) => repository.SaveFilesAsync(Enum.GetValues<SourceFile>()
+        .Select(kind => (Kind: kind, Path: received.PathOf(set, kind)))
+        .Select(f => Stored(f.Kind, Path.GetRelativePath(received.DataFolder, f.Path).Replace('\\', '/'), File.ReadAllBytes(f.Path)))
+        .ToArray());
+
+    private static UploadResult Check(SourceFile kind, byte[] content)
+    {
+        switch (kind)
+        {
+            case SourceFile.Catalog:
+                var catalog = CatalogFile.Read(content);
+                return new(catalog.Error ?? (catalog.Items.Count == 0 ? "لا يوجد في الملف أي مادة صحيحة." : null), catalog.Issues);
+            case SourceFile.Timetable:
+                var timetable = TimetableFile.Read(content);
+                return new(timetable.Error ?? (timetable.Items.Count == 0 ? "لا يوجد في الملف أي شعبة صحيحة." : null), timetable.Issues);
+            default:
+                return new(GuideFile.Read(content).Count == 0 ? "لم نجد في الملف أي مادة مكتوبة بصيغة \"### المادة 1: العنوان\"." : null, []);
+        }
+    }
+
+    private static StoredFile Stored(SourceFile kind, string name, byte[] content) =>
+        new() { Kind = $"{kind}", Name = name, Content = content, UploadedAt = DateTime.UtcNow };
 }

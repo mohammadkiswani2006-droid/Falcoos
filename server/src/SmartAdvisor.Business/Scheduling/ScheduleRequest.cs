@@ -4,7 +4,7 @@ using SmartAdvisor.Business.Services;
 
 namespace SmartAdvisor.Business.Scheduling;
 
-public enum WishKind { NotBefore, NotAfter, NotAt, FreeDay, Include, Exclude }
+public enum WishKind { NotBefore, NotAfter, NotAt, FreeDay, Include, Exclude, NoHardCourses }
 
 /// <summary>One thing the student asked for. NotAt means the whole hour that starts at the time. Which value is used depends on the kind.</summary>
 /// <param name="IsCondition">A condition is never broken. A preference may be, with the reason.</param>

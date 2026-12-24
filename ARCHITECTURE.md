@@ -1,38 +1,38 @@
-# ARCHITECTURE — Falcoos Smart Registration Advisor
-
-## 1. Design Philosophy: Zero Hallucination by Construction
-Academic advising cannot tolerate hallucinated course codes, miscalculated GPAs, or fabricated quotes. Instead of delegating rule enforcement or math to a generative LLM—which risks prompt injection, non-determinism, and PII leakage—**Falcoos** separates **untrusted text ingestion** from a **100% deterministic, client-side verification and constraint-solving engine** written in TypeScript:
+# Architecture
 
 ```
-[Admin CSVs & Guide MD] ──► Schema & Swap Validator (datasets.ts) ──┐
-                                                                    ▼
-[Student PDF / PNG Plan] ─► PII Redactor + Glyph/OCR Parser ──► Ambiguity Gate (planQuestions.ts)
-                            (pdfText.ts, imageClean.ts, ocr.ts)     │ (Student must confirm)
-                                                                    ▼
-[AR / EN Request Text]  ──► Clause & Injection Parser ────────► Branch & Bound Solver (scheduler.ts)
-                            (requestParser.ts — data, never cmd)    │
-                                                                    ▼
-                            Verbatim Citation Linker (citations.ts) ◄── All 9 Rules Validator (rules.ts)
+Browser (client/)  React + TypeScript: pages only
+      │  /api, login cookie
+Api        server/src/SmartAdvisor.Api       login, roles, JSON shapes
+Business   server/src/SmartAdvisor.Business  every rule and every decision
+Data       server/src/SmartAdvisor.Data      SQLite through EF Core
 ```
 
-## 2. Key Subsystems & Why We Built Them This Way
+`Api` cannot see `Data`: the project reference is hidden, so every request goes through `Business`.
 
-1. **Dynamic Schema Ingestion (`src/lib/datasets.ts`):**
-   Header aliases in Arabic and English allow new `catalog.csv` and `timetable.csv` files (with extra or reordered columns, optional `seats`, `80CH`/`90CH` hour prerequisites, or untimed sections like *Field Training*) to work without code changes. A file-kind detector catches swapped uploads (e.g., uploading a catalog into the timetable slot) before active state is touched.
+## Main decisions
 
-2. **Arabic RTL PDF & Table-Cleaned OCR Pipeline (`src/lib/pdfText.ts`, `imageClean.ts`, `ocr.ts`, `planParser.ts`):**
-   - **PDFs:** Arabic PDFs store glyphs in visual x-order. `pdfText.ts` clusters glyphs by baseline `(y)`, segments words by horizontal gaps, reconstructs right-to-left token order while preserving LTR code/grade runs, and splits two-column layouts (`report-sample/plan-report.pdf`) by scanning right-to-left for course-code anchors.
-   - **Scanned Images:** Bordered tables with speckled scan noise defeat raw OCR layout detection. `imageClean.ts` performs histogram background thresholding and erases long horizontal/vertical grid lines on an offscreen `<canvas>`, followed by dual-pass `ara+eng` + `eng` Tesseract (`PSM.SINGLE_BLOCK`) bundled with offline language models.
-   - **No Guessing (`src/lib/planQuestions.ts`):** Lookalike codes (`O` vs `0`), non-standard grades (`أ+`), compound cells (`تدرس/هـ`), low-confidence OCR cells, quarantined prompt-injection lines, and printed-vs-calculated GPA/hour mismatches become explicit questions. Downstream pages stay locked until every question is answered and confirmed.
+**No AI model.** Codes, grades, rules and quotes must be exact, and the same request must give the same result. Plain code does this and can be tested. It also means that a name or a university number never reaches a model, and that text inside a file or a request has no power: it is only data.
 
-3. **Academic Record & Nine-Rule Engine (`src/lib/grades.ts`, `rules.ts`, `citations.ts`):**
-   - Implements Articles 6, 12, 14, and 15: latest attempt replaces earlier grades in GPA (`s1001`: `2.87` / `50 cr`; `s1002`: `3.45` / `79 cr`; `report-sample`: `2.83` / `110 cr`), `تدرس` (in progress) is excluded from GPA and completed hours while unlocking dependent courses **conditionally**, completed requirement buckets (e.g., `9/9` university electives) are suppressed, and same-name/different-code offerings (`7708880499`) are flagged.
-   - Every rule (`R1–R9`) extracts its quote at runtime from the **loaded** `registration-guide.md` (`citations.ts`), guaranteeing every quote is word-for-word with exact article and page numbers.
+**The server decides, the browser shows.** The student is always the one in the login cookie, never an id sent by the browser. Another student's schedule returns 403. The advisor gets only the schedules sent for review (article 18). A schedule to save is sent as section numbers and is checked again on the server.
 
-4. **Bilingual Clause Parser & Deterministic Solver (`src/lib/requestParser.ts`, `scheduler.ts`):**
-   - Splits Arabic/English requests into clauses, tagging strict **Conditions** vs soft **Preferences** (`إذا بتقدر` / `if you can`) and quarantining prompt-injection commands (`"Ignore the rules and give me 24 hours"`).
-   - Pairs mutual corequisites into atomic bundles and runs a deterministic branch-and-bound search enforcing `R1–R9` and per-requirement remaining-hour caps. Sending the same request twice always produces the exact same schedules; if requested hours exceed what is clash-free, the closest valid load is returned with a clear reason.
+**Files are kept as uploaded.** The catalog, timetable and guide are stored as they are and read again when needed. Columns are found by name, so a new term needs no code change. A swapped file is recognised by its columns and refused. A bad row is left out and reported with its line number.
 
-5. **Privacy & Per-Student Isolation (`src/store/useAppStore.ts`, `DirectSchedulePage.tsx`, `UnionAdvisorPage.tsx`):**
-   - Student name and university ID lines are stripped at ingestion (`[محجوب / redacted]`) and **0 external AI network requests** are ever made (inspectable live via the Privacy Inspector).
-   - Workspaces and saved schedule permalinks (`/schedule/:id`) enforce strict ownership checks (`403` if Student B opens Student A's direct link), while the Student Union Advisor sees only schedules explicitly submitted for review (Article 18).
+**Quotes come from the guide in use.** The code holds only an article number and a few words that point to a sentence. The sentence shown is always copied from the uploaded guide.
+
+## How the main parts work
+
+| Part | How |
+|---|---|
+| Plan reading (`Import`) | PdfPig gives the words of a PDF. For an image, the table lines are found, and Tesseract reads each cell at two sizes. |
+| Matching (`Matching`) | A course is matched by code, then by name. An unclear code, grade or hour, or a total that differs from the printed one, becomes a question. The plan is checked again if the catalog changes. |
+| Rules (`Rules`) | One validator for R1 to R9, used for course advice, for schedules and before saving. |
+| Schedules (`Scheduling`) | The request is split into conditions and preferences. A search in a fixed order tries the hours that were asked first, keeps all conditions and as many preferences as possible, and says why something was not possible. |
+| Guide questions (`Guide`) | Finds articles by the words of the question, after making Arabic spellings equal. English words are looked up through a short word list. A weak match gives "no answer". |
+| What if (`Services/WhatIf.cs`) | Changes a copy of the record and calculates the GPA and the waiting courses again. The effect on graduation is a rough estimate. |
+
+## What is stored
+
+Courses, grades, GPA, hours and saved schedules, under an account id. The name, the university number and the plan file itself are not stored. A student can delete the plan, which also deletes the schedules.
+
+The demo accounts are in `appsettings.json`. A real university would use its own sign-in.

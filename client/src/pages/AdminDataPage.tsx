@@ -1,26 +1,18 @@
 // Core Journey 1: Registration admin uploads course catalog, timetable, and optional guide.
 // Works dynamically on any valid CSV without code changes, and rejects wrong/swapped files with clear messages.
-import { AlertCircle, CheckCircle2, FileUp, Info, RefreshCw, ShieldAlert } from 'lucide-react';
+import { AlertCircle, CheckCircle2, FileUp, Info, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { CitationCard } from '../components/CitationCard';
-import { cite, RULE_LABELS } from '../lib/citations';
 import { pick } from '../lib/i18n';
 import { fmtTime } from '../lib/text';
-import type { DataIssue, RuleCode } from '../lib/types';
-import { useAppStore } from '../store/useAppStore';
+import { RULE_LABELS, type DataIssue, type RuleCode } from '../lib/types';
+import { useAppStore, type FileKind } from '../store/useAppStore';
 
 const ALL_RULES: RuleCode[] = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'];
 
 export function AdminDataPage() {
-  const {
-    lang,
-    dataset,
-    datasetPreset,
-    loadPresetDataset,
-    uploadCatalogCsv,
-    uploadTimetableCsv,
-    uploadGuideMd,
-  } = useAppStore();
+  const { lang, me, dataset, uploadFile, useReceived: loadReceived } = useAppStore();
+  const canEdit = me?.role === 'admin';
 
   const [lastFeedback, setLastFeedback] = useState<{
     target: string;
@@ -30,40 +22,14 @@ export function AdminDataPage() {
   const [previewTab, setPreviewTab] = useState<'catalog' | 'timetable' | 'rules'>('catalog');
   const [search, setSearch] = useState('');
 
-  async function handleFile(kind: 'catalog' | 'timetable' | 'guide', file: File) {
-    const text = await file.text();
-    if (kind === 'catalog') {
-      const res = uploadCatalogCsv(file.name, text);
-      setLastFeedback({ target: file.name, ok: res.ok, issues: res.issues });
-    } else if (kind === 'timetable') {
-      const res = uploadTimetableCsv(file.name, text);
-      setLastFeedback({ target: file.name, ok: res.ok, issues: res.issues });
-    } else {
-      const res = uploadGuideMd(file.name, text);
-      setLastFeedback({
-        target: file.name,
-        ok: res.ok,
-        issues: [
-          {
-            level: res.ok ? 'info' : 'error',
-            message: res.ok
-              ? { ar: 'تم تحديث دليل التسجيل بنجاح.', en: 'Registration guide updated.' }
-              : { ar: `ملف الدليل غير صالح: ${res.error}`, en: `Invalid guide markdown: ${res.error}` },
-          },
-        ],
-      });
-    }
-  }
-
-  // 1-click self-test for the hint: "What happens if the admin uploads the catalog in place of the timetable?"
-  async function simulateSwappedUpload() {
-    const res = await fetch('/data/catalog.csv');
-    const catText = await res.text();
-    const out = uploadTimetableCsv('catalog.csv (uploaded into timetable slot)', catText);
-    setLastFeedback({ target: 'catalog.csv → Timetable', ok: out.ok, issues: out.issues });
+  async function handleFile(kind: FileKind, file: File) {
+    const result = await uploadFile(kind, file);
+    setLastFeedback({ target: file.name, ...result });
   }
 
   if (!dataset) return null;
+
+  const sectionCount = new Set(dataset.sections.map((s) => `${s.code}|${s.section}`)).size;
 
   const filteredCatalog = dataset.catalog.filter(
     (c) => !search || c.code.includes(search) || c.name.includes(search),
@@ -83,8 +49,8 @@ export function AdminDataPage() {
             </span>
             <h2 className="mt-1 text-xl font-bold text-slate-900">
               {lang === 'ar'
-                ? 'رفع بيانات التسجيل (دليل المواد والجدول الدراسي)'
-                : 'Upload Registration Data (Course Catalog & Timetable)'}
+                ? canEdit ? 'رفع بيانات التسجيل (دليل المواد والجدول الدراسي)' : 'دليل المواد والجدول الدراسي'
+                : canEdit ? 'Upload Registration Data (Course Catalog & Timetable)' : 'Course Catalog & Timetable'}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               {lang === 'ar'
@@ -92,32 +58,30 @@ export function AdminDataPage() {
                 : 'Accepts any new CSV immediately with zero code changes, and rejects wrong or swapped files with a clear explanation.'}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={simulateSwappedUpload}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
-            >
-              <ShieldAlert className="h-4 w-4 text-amber-600" />
-              <span>
-                {lang === 'ar'
-                  ? 'اختبار رفع دليل المواد مكان الجدول'
-                  : 'Test uploading catalog into timetable'}
-              </span>
-            </button>
-            <button
-              onClick={() => loadPresetDataset(datasetPreset === 'report-sample' ? 'report-sample' : 'main')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-            >
-              <RefreshCw className="h-4 w-4" />
-              <span>{lang === 'ar' ? 'إعادة ضبط البيانات' : 'Reset preset'}</span>
-            </button>
-          </div>
+          {canEdit && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-500">{lang === 'ar' ? 'استخدم الملفات المستلمة:' : 'Use the received files:'}</span>
+              {(['main', 'report-sample'] as const).map((set) => (
+                <button
+                  key={set}
+                  onClick={() => {
+                    setLastFeedback(null);
+                    loadReceived(set);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  <span>{set === 'main' ? (lang === 'ar' ? 'الرئيسية' : 'Main') : 'report-sample'}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Upload Cards */}
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           {/* Catalog upload */}
-          <label className="group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 hover:border-sky-400 hover:bg-[#EAF5FD]/30 transition cursor-pointer">
+          <label className={`group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 transition ${canEdit ? 'hover:border-sky-400 hover:bg-[#EAF5FD]/30 cursor-pointer' : ''}`}>
             <div>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-sm text-slate-900">
@@ -139,6 +103,7 @@ export function AdminDataPage() {
             </div>
             <input
               type="file"
+              disabled={!canEdit}
               accept=".csv,text/csv"
               className="hidden"
               onChange={(e) => {
@@ -150,7 +115,7 @@ export function AdminDataPage() {
           </label>
 
           {/* Timetable upload */}
-          <label className="group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 hover:border-sky-400 hover:bg-[#EAF5FD]/30 transition cursor-pointer">
+          <label className={`group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 transition ${canEdit ? 'hover:border-sky-400 hover:bg-[#EAF5FD]/30 cursor-pointer' : ''}`}>
             <div>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-sm text-slate-900">
@@ -167,11 +132,12 @@ export function AdminDataPage() {
             <div className="mt-3 flex items-center justify-between border-t border-slate-200 pt-2 text-xs">
               <span className="font-mono text-[#0E3D68] truncate">{dataset.meta.timetableFile}</span>
               <span className="font-semibold text-slate-700">
-                {dataset.sections.length} {lang === 'ar' ? 'شعبة' : 'sections'}
+                {sectionCount} {lang === 'ar' ? 'شعبة' : 'sections'}
               </span>
             </div>
             <input
               type="file"
+              disabled={!canEdit}
               accept=".csv,text/csv"
               className="hidden"
               onChange={(e) => {
@@ -183,7 +149,7 @@ export function AdminDataPage() {
           </label>
 
           {/* Guide upload */}
-          <label className="group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 hover:border-sky-400 hover:bg-[#EAF5FD]/30 transition cursor-pointer">
+          <label className={`group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 transition ${canEdit ? 'hover:border-sky-400 hover:bg-[#EAF5FD]/30 cursor-pointer' : ''}`}>
             <div>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-sm text-slate-900">
@@ -193,7 +159,7 @@ export function AdminDataPage() {
               </div>
               <p className="mt-1 text-xs text-slate-500">
                 {lang === 'ar'
-                  ? 'مصدر الاقتباسات الحرفية للقواعد والمواد (20 مادة)'
+                  ? 'مصدر الاقتباسات الحرفية للقواعد والمواد'
                   : 'Source of verbatim rule citations and Q&A answers'}
               </p>
             </div>
@@ -205,6 +171,7 @@ export function AdminDataPage() {
             </div>
             <input
               type="file"
+              disabled={!canEdit}
               accept=".md,text/markdown,text/plain"
               className="hidden"
               onChange={(e) => {
@@ -247,7 +214,7 @@ export function AdminDataPage() {
                 <li key={idx} className="flex items-start gap-1.5">
                   <Info className="h-3.5 w-3.5 mt-0.5 shrink-0 opacity-75" />
                   <span>
-                    {iss.row ? `[Row ${iss.row}] ` : ''}
+                    {iss.row ? (lang === 'ar' ? `السطر ${iss.row}: ` : `Row ${iss.row}: `) : ''}
                     {pick(iss.message, lang)}
                   </span>
                 </li>
@@ -277,8 +244,8 @@ export function AdminDataPage() {
                     : `Catalog (${dataset.catalog.length})`
                   : tab === 'timetable'
                     ? lang === 'ar'
-                      ? `الجدول الدراسي (${dataset.sections.length})`
-                      : `Timetable (${dataset.sections.length})`
+                      ? `الجدول الدراسي (${sectionCount})`
+                      : `Timetable (${sectionCount})`
                     : lang === 'ar'
                       ? 'القواعد التسع (R1–R9)'
                       : 'Nine Schedule Rules (R1–R9)'}
@@ -354,8 +321,8 @@ export function AdminDataPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredSections.slice(0, 120).map((s) => (
-                  <tr key={`${s.code}-${s.section}`} className="hover:bg-slate-50">
+                {filteredSections.map((s, i) => (
+                  <tr key={i} className="hover:bg-slate-50">
                     <td className="px-3 py-2 font-mono text-slate-700">{s.code}</td>
                     <td className="px-3 py-2 font-medium text-slate-900">{s.name}</td>
                     <td className="px-3 py-2 text-center font-mono">{s.section}</td>
@@ -392,7 +359,7 @@ export function AdminDataPage() {
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {ALL_RULES.map((code) => {
               const info = RULE_LABELS[code];
-              const citation = cite(dataset.guide, code === 'R4' ? 'R4_MAX' : code);
+              const citation = dataset.quotes[code];
               return (
                 <div key={code} className="rounded-xl border border-slate-200 p-3.5">
                   <div className="flex items-center justify-between">

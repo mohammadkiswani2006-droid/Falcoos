@@ -11,7 +11,7 @@ public record ReviewedPlan(
 /// <summary>Turns a plan that was read into a student record, asking about everything doubtful first.</summary>
 public static class PlanReview
 {
-    private const string TotalsQuestion = "totals";
+    internal const string TotalsQuestion = "totals";
 
     public static ReviewedPlan Check(PlanDocument plan, TermData term, IReadOnlyDictionary<string, string> answers)
     {

@@ -492,9 +492,6 @@ appsettings.Local.json
 node_modules
 dist
 .vite
-client/public/vendor/pdf.worker.min.mjs
-client/public/vendor/tesseract/worker.min.js
-client/public/vendor/tesseract/core
 *.local
 *.tsbuildinfo
 *.traineddata

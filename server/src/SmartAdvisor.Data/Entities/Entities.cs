@@ -1,38 +1,37 @@
 namespace SmartAdvisor.Data.Entities;
 
-public class CourseEntity
+/// <summary>The catalog, timetable or guide in use, exactly as the admin uploaded it.</summary>
+public class StoredFile
 {
-    public required string Code { get; set; }
+    public required string Kind { get; set; }
     public required string Name { get; set; }
-    public int CreditHours { get; set; }
-    public int Difficulty { get; set; }
-    public List<string> Prerequisites { get; set; } = [];
-    public List<string> Corequisites { get; set; } = [];
-    public int? RequiredHours { get; set; }
+    public required byte[] Content { get; set; }
+    public DateTime UploadedAt { get; set; }
 }
 
-public class SectionEntity
+/// <summary>One student's plan. It has no name or university number on purpose.</summary>
+public class StoredPlan
 {
-    public int Id { get; set; }
-    public required string CourseCode { get; set; }
-    public required string SectionNumber { get; set; }
-    public string? Name { get; set; }
-    public int? CreditHours { get; set; }
-    public string? Department { get; set; }
-    public string? Room { get; set; }
-
-    /// <summary>Null means the timetable does not list seats; zero means full.</summary>
-    public int? FreeSeats { get; set; }
-
-    /// <summary>Empty for training or project sections that have no fixed time.</summary>
-    public List<MeetingEntity> Meetings { get; set; } = [];
+    public required string OwnerId { get; set; }
+    public required string FileName { get; set; }
+    public required string PlanJson { get; set; }
+    public required string AnswersJson { get; set; }
+    public bool IsConfirmed { get; set; }
 }
 
-public class MeetingEntity
+public class SavedSchedule
 {
-    public int Id { get; set; }
-    public int SectionId { get; set; }
-    public DayOfWeek Day { get; set; }
-    public TimeOnly Start { get; set; }
-    public TimeOnly End { get; set; }
+    public required string Id { get; set; }
+    public required string OwnerId { get; set; }
+
+    /// <summary>The schedule as the student saw it, so a new timetable does not change it silently.</summary>
+    public required string OptionJson { get; set; }
+    public required string RequestText { get; set; }
+    public int Hours { get; set; }
+    public decimal? Gpa { get; set; }
+    public bool IsSubmitted { get; set; }
+    public bool IsConfirmed { get; set; }
+    public string AdvisorStatus { get; set; } = "none";
+    public string AdvisorNote { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
 }

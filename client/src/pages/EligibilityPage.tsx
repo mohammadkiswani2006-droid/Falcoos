@@ -6,22 +6,19 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CitationCard } from '../components/CitationCard';
 import { CourseCover } from '../components/CourseCover';
+import { Loading } from '../components/Loading';
 import { pick } from '../lib/i18n';
-import { evaluateAllCourses } from '../lib/rules';
-import type { EligibilityStatus } from '../lib/types';
-import { ACTORS, useAppStore } from '../store/useAppStore';
+import { useApi } from '../lib/api';
+import type { Eligibility, EligibilityStatus } from '../lib/types';
+import { useAppStore } from '../store/useAppStore';
 
 export function EligibilityPage() {
-  const { lang, currentActorId, dataset, workspaces } = useAppStore();
+  const { lang, plan } = useAppStore();
+  const { data: all } = useApi<Eligibility[]>(plan?.confirmed ? '/eligibility' : null);
   const [filter, setFilter] = useState<'all' | 'allowed' | 'blocked' | 'passed'>('all');
   const [query, setQuery] = useState('');
 
-  const actor = ACTORS.find((a) => a.id === currentActorId) ?? ACTORS[0];
-  const plan = actor.role === 'student' ? workspaces[currentActorId]?.confirmedPlan ?? null : null;
-
-  if (!dataset) return null;
-
-  if (!plan) {
+  if (!plan?.confirmed) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
         <Lock className="mx-auto h-10 w-10 text-sky-600" />
@@ -46,7 +43,8 @@ export function EligibilityPage() {
     );
   }
 
-  const all = evaluateAllCourses(dataset, plan);
+  if (!all) return <Loading lang={lang} />;
+
   const counts = {
     allowed: all.filter((e) => e.status === 'allowed' || e.status === 'conditional').length,
     blocked: all.filter((e) => e.status === 'blocked').length,
@@ -238,7 +236,7 @@ export function EligibilityPage() {
                         r.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                       }`}
                     >
-                      {r.rule}
+                      {r.rule === 'DATA' ? (lang === 'ar' ? 'بيانات' : 'Data') : r.rule}
                     </span>
                     <span className="text-slate-700 leading-relaxed">{pick(r.message, lang)}</span>
                   </li>

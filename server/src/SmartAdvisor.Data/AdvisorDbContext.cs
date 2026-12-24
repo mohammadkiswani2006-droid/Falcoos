@@ -5,13 +5,14 @@ namespace SmartAdvisor.Data;
 
 public class AdvisorDbContext(DbContextOptions<AdvisorDbContext> options) : DbContext(options)
 {
-    public DbSet<CourseEntity> Courses => Set<CourseEntity>();
-    public DbSet<SectionEntity> Sections => Set<SectionEntity>();
+    public DbSet<StoredFile> Files => Set<StoredFile>();
+    public DbSet<StoredPlan> Plans => Set<StoredPlan>();
+    public DbSet<SavedSchedule> Schedules => Set<SavedSchedule>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
-        model.Entity<CourseEntity>().HasKey(c => c.Code);
-        model.Entity<SectionEntity>().HasIndex(s => new { s.CourseCode, s.SectionNumber }).IsUnique();
-        model.Entity<SectionEntity>().HasMany(s => s.Meetings).WithOne().HasForeignKey(m => m.SectionId);
+        model.Entity<StoredFile>().HasKey(f => f.Kind);
+        model.Entity<StoredPlan>().HasKey(p => p.OwnerId);
+        model.Entity<SavedSchedule>().HasIndex(s => s.OwnerId);
     }
 }

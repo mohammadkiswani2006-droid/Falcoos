@@ -4,9 +4,10 @@
 import { HelpCircle, MessageSquare, Send, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { CitationCard } from '../components/CitationCard';
-import { answerQuestion, type QaAnswer } from '../lib/guideQa';
+import { api, type ApiError } from '../lib/api';
 import { pick } from '../lib/i18n';
-import { ACTORS, useAppStore } from '../store/useAppStore';
+import type { QaAnswer } from '../lib/types';
+import { useAppStore } from '../store/useAppStore';
 
 interface ChatTurn {
   question: string;
@@ -14,21 +15,23 @@ interface ChatTurn {
 }
 
 export function GuideQaPage() {
-  const { lang, currentActorId, dataset, workspaces } = useAppStore();
+  const { lang } = useAppStore();
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState<ChatTurn[]>([]);
+  const [failed, setFailed] = useState(false);
 
-  if (!dataset) return null;
-
-  const actor = ACTORS.find((a) => a.id === currentActorId) ?? ACTORS[0];
-  const plan = actor.role === 'student' ? workspaces[currentActorId]?.confirmedPlan ?? null : null;
-
-  function ask(qText: string) {
+  async function ask(qText: string) {
     const trimmed = qText.trim();
-    if (!trimmed || !dataset) return;
-    const response = answerQuestion(trimmed, dataset, plan);
-    setHistory((prev) => [{ question: trimmed, response }, ...prev]);
-    setQuestion('');
+    if (!trimmed) return;
+    try {
+      const response = await api.post<QaAnswer>('/questions', { question: trimmed });
+      setHistory((prev) => [{ question: trimmed, response }, ...prev]);
+      setQuestion('');
+      setFailed(false);
+    } catch (e) {
+      if ((e as ApiError).status === 401) useAppStore.getState().refresh();
+      setFailed(true);
+    }
   }
 
   const quickQuestions = [
@@ -84,6 +87,12 @@ export function GuideQaPage() {
             <span>{lang === 'ar' ? 'اسأل' : 'Ask'}</span>
           </button>
         </form>
+
+        {failed && (
+          <p role="alert" className="mt-2 text-xs font-semibold text-rose-700">
+            {lang === 'ar' ? 'تعذر إرسال السؤال. حاول مرة أخرى.' : 'The question could not be sent. Try again.'}
+          </p>
+        )}
 
         <div className="mt-3 flex flex-wrap gap-1.5">
           {quickQuestions.map((qq, idx) => (

@@ -22,7 +22,7 @@ public class ScheduleBuilder(CourseAdvisor advisor, ScheduleValidator validator,
 
         var conditions = request.Wishes.Where(w => w.IsCondition).ToList();
         var preferences = request.Wishes.Where(w => !w.IsCondition).Take(MaxPreferences).ToList();
-        var levels = HourLevels(request.Hours, student, record, onProbation, notes);
+        var (levels, above) = HourLevels(request.Hours, student, record, onProbation, notes);
         var search = new SectionSearch(Candidates(term, advice, record, request),
             policy.HardCourseDifficulty, onProbation ? policy.MaxHardCoursesOnProbation : policy.MaxHardCourses);
 
@@ -31,7 +31,7 @@ public class ScheduleBuilder(CourseAdvisor advisor, ScheduleValidator validator,
 
         // The most hours first, and for the same hours the most preferences.
         var schedules = new List<Section[]>();
-        foreach (var hours in levels)
+        foreach (var hours in levels.Concat(above))
         {
             foreach (var kept in Subsets(preferences))
             {
@@ -43,19 +43,36 @@ public class ScheduleBuilder(CourseAdvisor advisor, ScheduleValidator validator,
         }
 
         var reached = schedules.Count == 0 ? 0 : Hours(schedules[0], term);
+        if (reached > levels[0])
+            notes.Add(new($"لا يوجد جدول من {levels[0]} ساعة بالضبط ضمن شروطك، والأقرب هو {reached} ساعة.", Request, []));
         if (reached < levels[0]) notes.AddRange(WhyFewer(search, conditions, levels, reached, term));
 
         var unmet = new Dictionary<Wish, string>();
         foreach (var wish in preferences.Where(_ => schedules.Count > 0))
-            unmet[wish] = schedules.Any(s => IsMet(wish, s))
+            unmet[wish] = schedules.Any(s => IsMet(wish, s, term))
                 ? "غير محقق في هذا الجدول، ومحقق في جدول آخر من المقترحات."
                 : WhyUnmet(search, conditions, wish, levels, reached, advice);
 
         return new(schedules.Select(s => ToOption(s, term, student, request, advice, unmet)).ToList(), notes);
     }
 
-    /// <summary>The numbers of hours to try, best first, all inside the limits of articles 3, 4 and 5.</summary>
-    private List<int> HourLevels(
+    /// <summary>
+    /// Checks a schedule that comes back from the browser, so what is saved never depends on trusting it.
+    /// Null when a section does not exist or a rule is broken.
+    /// </summary>
+    public ScheduleOption? Check(TermData term, StudentRecord student, IReadOnlyList<SectionKey> keys)
+    {
+        var sections = keys.Select(term.FindSection).OfType<Section>().ToArray();
+        if (sections.Length == 0 || sections.Length != keys.Count || !IsValid(term, student, sections)) return null;
+        var advice = advisor.Advise(term, student).ToDictionary(a => a.Course.Code, StringComparer.OrdinalIgnoreCase);
+        return ToOption(sections, term, student, new(null, []), advice, []);
+    }
+
+    /// <summary>
+    /// The numbers of hours to try, best first, all inside the limits of articles 3, 4 and 5. The ones above
+    /// what was asked are only for when nothing at or below it is possible.
+    /// </summary>
+    private (List<int> Levels, List<int> Above) HourLevels(
         int? asked, StudentRecord student, AcademicRecord record, bool onProbation, List<CourseReason> notes)
     {
         var mayOverload = student.AdvisorApproved && record.Gpa >= policy.MinGpaForApproval;
@@ -81,7 +98,7 @@ public class ScheduleBuilder(CourseAdvisor advisor, ScheduleValidator validator,
 
         var levels = Enumerable.Range(policy.MinHours, Math.Max(0, wanted - policy.MinHours + 1)).Reverse().ToList();
         if (isLastTerm) levels.Add(left!.Value);
-        return levels.Where(h => h <= wanted).ToList();
+        return (levels.Where(h => h <= wanted).ToList(), Enumerable.Range(wanted + 1, Math.Max(0, max - wanted)).ToList());
     }
 
     /// <summary>Failed courses first, then the ones that open the most courses. Improving a pass comes last.</summary>
@@ -146,13 +163,14 @@ public class ScheduleBuilder(CourseAdvisor advisor, ScheduleValidator validator,
 
     private static int Hours(Section[] schedule, TermData term) => schedule.Sum(s => term.FindCourse(s.CourseCode)!.CreditHours);
 
-    private static bool IsMet(Wish wish, Section[] schedule)
+    private bool IsMet(Wish wish, Section[] schedule, TermData term)
     {
         bool Has() => schedule.Any(s => string.Equals(s.CourseCode, wish.CourseCode, StringComparison.OrdinalIgnoreCase));
         return wish.Kind switch
         {
             WishKind.Include => Has(),
             WishKind.Exclude => !Has(),
+            WishKind.NoHardCourses => schedule.All(s => term.FindCourse(s.CourseCode)!.Difficulty < policy.HardCourseDifficulty),
             _ => schedule.All(s => SectionSearch.Suits(s, wish)),
         };
     }
@@ -206,7 +224,7 @@ public class ScheduleBuilder(CourseAdvisor advisor, ScheduleValidator validator,
         return new(check.TotalHours,
             schedule.OrderBy(s => s.CourseCode, StringComparer.Ordinal)
                 .Select(s => new ScheduledCourse(term.FindCourse(s.CourseCode)!, s, advice[s.CourseCode].Reasons)).ToList(),
-            request.Wishes.Select(w => IsMet(w, schedule)
+            request.Wishes.Select(w => IsMet(w, schedule, term)
                 ? new WishOutcome(Describe(w, term), w.IsCondition, true, null)
                 : new WishOutcome(Describe(w, term), w.IsCondition, false, unmet.GetValueOrDefault(w))).ToList(),
             check.Conditions);
@@ -222,6 +240,7 @@ public class ScheduleBuilder(CourseAdvisor advisor, ScheduleValidator validator,
         WishKind.NotAfter => $"لا محاضرات بعد {wish.Time:HH:mm}",
         WishKind.NotAt => $"لا محاضرات بين {wish.Time:HH:mm} و{wish.Time!.Value.AddHours(1):HH:mm}",
         WishKind.FreeDay => $"يوم {DayNames[(int)wish.Day!]} فارغ",
+        WishKind.NoHardCourses => "بدون مواد صعبة (صعوبتها 4 أو 5)",
         WishKind.Include => $"تسجيل {term.FindCourse(wish.CourseCode!)?.Name ?? wish.CourseCode}",
         _ => $"بدون {term.FindCourse(wish.CourseCode!)?.Name ?? wish.CourseCode}",
     };

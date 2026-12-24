@@ -4,5 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  optimizeDeps: { exclude: ['pdfjs-dist'] },
+  // The browser sees one address, so the login cookie works without CORS.
+  server: { proxy: { '/api': 'http://localhost:5116' } },
 });

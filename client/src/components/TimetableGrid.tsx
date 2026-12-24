@@ -100,7 +100,7 @@ export function TimetableGrid({ items, lang }: { items: ScheduledSection[]; lang
                     const heightPct = (((it.section.end ?? 0) - (it.section.start ?? 0)) / totalMins) * 100;
                     return (
                       <div
-                        key={`${it.course.code}-${it.section.section}-${d}`}
+                        key={`${it.course.code}-${it.section.section}-${d}-${it.section.start}`}
                         className={`absolute inset-x-1 overflow-hidden rounded-lg border p-1.5 text-[11px] shadow-xs ${colorMap.get(it.course.code)}`}
                         style={{ top: `${topPct}%`, height: `calc(${heightPct}% - 2px)` }}
                         title={`${it.course.name} (${it.course.code}) - ${fmtTime(it.section.start)}–${fmtTime(it.section.end)}`}
@@ -133,7 +133,7 @@ export function TimetableGrid({ items, lang }: { items: ScheduledSection[]; lang
           <div className="mt-2 flex flex-wrap gap-2">
             {untimed.map((it) => (
               <div
-                key={it.course.code}
+                key={`${it.course.code}-${it.section.start}`}
                 className="inline-flex items-center gap-2 rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs shadow-2xs"
               >
                 <Clock className="h-3.5 w-3.5 text-[#0E3D68]" />
@@ -169,7 +169,7 @@ export function TimetableGrid({ items, lang }: { items: ScheduledSection[]; lang
           </thead>
           <tbody className="divide-y divide-slate-100">
             {items.map((it) => (
-              <tr key={it.course.code} className="hover:bg-slate-50/70">
+              <tr key={`${it.course.code}-${it.section.start}`} className="hover:bg-slate-50/70">
                 <td className="px-3 py-2 font-mono text-slate-600">{it.course.code}</td>
                 <td className="px-3 py-2 font-medium text-slate-900">
                   {it.course.name}

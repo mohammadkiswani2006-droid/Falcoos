@@ -39,7 +39,8 @@ public static class TimetableFile
             }
 
             var section = new Section(code, number, meetings!, seatsText == "" ? null : seats,
-                NullIfEmpty(table.Cell(cells, "room")), NullIfEmpty(name), hours, NullIfEmpty(table.Cell(cells, "department")));
+                NullIfEmpty(table.Cell(cells, "room")), NullIfEmpty(name), hours, NullIfEmpty(table.Cell(cells, "department")),
+                Instructor: NullIfEmpty(table.Cell(cells, "instructor")), Term: NullIfEmpty(table.Cell(cells, "term")));
             if (sections.TryAdd((code, number), section)) continue;
 
             // A second row with another time is another lecture of the same section, so no clash is missed.

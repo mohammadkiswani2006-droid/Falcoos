@@ -33,7 +33,9 @@ public record Section(
     string? Name = null,
     int? CreditHours = null,
     string? Department = null,
-    string? OfferedCode = null);
+    string? OfferedCode = null,
+    string? Instructor = null,
+    string? Term = null);
 
 public record SectionKey(string CourseCode, string SectionNumber);
 
@@ -53,6 +55,8 @@ public class TermData
     }
 
     public IEnumerable<Course> Courses => _courses.Values;
+
+    public IEnumerable<Section> Sections => _sections.SelectMany(g => g);
 
     public Course? FindCourse(string code) => _courses.GetValueOrDefault(code);
 

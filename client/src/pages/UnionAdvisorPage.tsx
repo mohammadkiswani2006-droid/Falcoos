@@ -1,35 +1,22 @@
 // Extra Journey 2: Student Union Academic Advisor Review (Article 18).
 // - Review is optional; approval is mandatory ONLY above 18 credit hours (with GPA >= 3.0).
 // - Per Article 18: "لا يطّلع المرشد الأكاديمي على جدول الطالب إلا إذا طلب الطالب المراجعة بنفسه."
-//   Unsubmitted student schedules are strictly invisible to the advisor!
-import { CheckCircle2, Lock, ShieldCheck, UserCheck, XCircle } from 'lucide-react';
+//   The server sends the advisor only the submitted schedules.
+import { CheckCircle2, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { CitationCard } from '../components/CitationCard';
 import { TimetableGrid } from '../components/TimetableGrid';
-import { cite } from '../lib/citations';
 import { pick } from '../lib/i18n';
-import { ACTORS, useAppStore } from '../store/useAppStore';
+import { useAppStore } from '../store/useAppStore';
 
 export function UnionAdvisorPage() {
-  const {
-    lang,
-    currentActorId,
-    switchActor,
-    dataset,
-    savedSchedules,
-    advisorDecide,
-  } = useAppStore();
+  const { lang, dataset, schedules, decide } = useAppStore();
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   if (!dataset) return null;
 
-  const actor = ACTORS.find((a) => a.id === currentActorId) ?? ACTORS[0];
-  const art18 = cite(dataset.guide, 'ADVISOR');
-  const art18Opt = cite(dataset.guide, 'ADVISOR_OPTIONAL');
-
-  // Strict Article 18 filter: advisor ONLY sees schedules with submittedForReview === true!
-  const submittedList = Object.values(savedSchedules).filter((s) => s.submittedForReview);
-  const hiddenPrivateCount = Object.values(savedSchedules).filter((s) => !s.submittedForReview).length;
+  const art18 = dataset.quotes.Advisor;
+  const art18Opt = dataset.quotes.AdvisorOptional;
 
   return (
     <div className="space-y-6">
@@ -51,19 +38,6 @@ export function UnionAdvisorPage() {
             </p>
           </div>
 
-          {actor.role !== 'advisor' && (
-            <button
-              onClick={() => switchActor('advisor')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E3D68] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0A2E50] cursor-pointer"
-            >
-              <UserCheck className="h-4 w-4" />
-              <span>
-                {lang === 'ar'
-                  ? 'التبديل إلى حساب مرشد اتحاد الطلبة للموافقة'
-                  : 'Switch to Union Advisor Role to Review'}
-              </span>
-            </button>
-          )}
         </div>
 
         <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -71,33 +45,9 @@ export function UnionAdvisorPage() {
           {art18 && <CitationCard citation={art18} lang={lang} compact />}
         </div>
 
-        {hiddenPrivateCount > 0 && (
-          <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
-            <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            <span>
-              {lang === 'ar'
-                ? `يوجد ${hiddenPrivateCount} جدول طلابي محفوظ بشكل خاص لم يطلب صاحبه مراجعة — محجوب عن المرشد وفق المادة 18.`
-                : `${hiddenPrivateCount} private student schedule(s) not submitted for review are hidden from the advisor per Article 18.`}
-            </span>
-          </div>
-        )}
       </div>
 
-      {actor.role !== 'advisor' ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-600">
-          <Lock className="mx-auto h-8 w-8 text-slate-400" />
-          <p className="mt-2 font-semibold text-sm text-slate-800">
-            {lang === 'ar'
-              ? 'لوحة البتّ في طلبات المراجعة مخصصة لمرشد اتحاد الطلبة.'
-              : 'The review queue is accessible only to the Student Union Advisor role.'}
-          </p>
-          <p className="mt-1">
-            {lang === 'ar'
-              ? 'كطالب، يمكنك إرسال جدولك للمراجعة من صفحة «4. ابْنِ جدولي»، ثم التبديل إلى حساب المرشد لتجربة الاعتماد.'
-              : 'As a student, submit a schedule from "4. Build Schedule", then switch to the Union Advisor role above to test approval.'}
-          </p>
-        </div>
-      ) : submittedList.length === 0 ? (
+      {schedules.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
           {lang === 'ar'
             ? 'لا توجد جداول مرسلة للمراجعة حالياً.'
@@ -105,7 +55,7 @@ export function UnionAdvisorPage() {
         </div>
       ) : (
         <div className="space-y-5">
-          {submittedList.map((rec) => (
+          {schedules.map((rec) => (
             <div key={rec.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -166,10 +116,10 @@ export function UnionAdvisorPage() {
                 <div className="flex gap-2">
                   <button
                     onClick={() =>
-                      advisorDecide(
+                      decide(
                         rec.id,
-                        'approved',
-                        notes[rec.id] ?? (lang === 'ar' ? 'جدول متوازن وموافق عليه.' : 'Balanced schedule, approved.'),
+                        true,
+                        notes[rec.id] || (lang === 'ar' ? 'جدول متوازن وموافق عليه.' : 'Balanced schedule, approved.'),
                       )
                     }
                     className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
@@ -179,10 +129,10 @@ export function UnionAdvisorPage() {
                   </button>
                   <button
                     onClick={() =>
-                      advisorDecide(
+                      decide(
                         rec.id,
-                        'rejected',
-                        notes[rec.id] ?? (lang === 'ar' ? 'يُنصح بتخفيف العبء.' : 'Consider reducing load.'),
+                        false,
+                        notes[rec.id] || (lang === 'ar' ? 'يُنصح بتخفيف العبء.' : 'Consider reducing load.'),
                       )
                     }
                     className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 cursor-pointer"
