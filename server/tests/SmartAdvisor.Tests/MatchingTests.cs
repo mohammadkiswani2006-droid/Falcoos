@@ -117,11 +117,58 @@ public class MatchingTests
         Assert.Equal(["1910011250", "1910011100"], answered.Attempts.Select(a => a.CourseCode));
     }
 
-    [Fact]
-    public void Letter_in_a_code_is_named_in_the_question()
+    [Theory]
+    [InlineData("191OO1125O", "تراكيب البيانات", "الحرف O مكان الرقم 0. هل تقصد 1910011250؟")]
+    [InlineData("191OO1125O", "", "الحرف O مكان الرقم 0. هل تقصد 1910011250؟")]
+    [InlineData("1e1OO1125O", "تراكيب البيانات", "الحرف E مكان الرقم 9، والحرف O مكان الرقم 0. هل تقصد 1910011250؟")]
+    [InlineData("191OO1175O", "تراكيب البيانات", "الحرف O مكان الرقم 0، وفيه 7 مكان 2. هل تقصد 1910011250؟")]
+    [InlineData("1910011257", "تراكيب البيانات", "فيه 7 مكان 0. هل تقصد 1910011250؟")]
+    [InlineData("191001150", "تراكيب البيانات", "ناقصه الرقم 2. هل تقصد 1910011250؟")]
+    [InlineData("19100112750", "تراكيب البيانات", "فيه خانة زائدة (7). هل تقصد 1910011250؟")]
+    [InlineData("1910012150", "تراكيب البيانات", "فيه الرقمان 2 و1 بترتيب معكوس. هل تقصد 1910011250؟")]
+    [InlineData("4910081250", "تراكيب البيانات", "غير موجود في الكتالوج. هل تقصد إحدى هذه المواد؟")] // too different to say more
+    [InlineData("###", "تراكيب البيانات", "غير مقروء. أي مادة تقصد؟")]
+    public void A_misread_code_question_says_what_is_wrong(string code, string name, string expected)
     {
-        var question = Assert.Single(PlanMatcher.Match([Line("191OO1125O", "تراكيب البيانات")], RealFiles.MainTerm()).Questions);
-        Assert.Contains("حرف (O) مكان رقم", question.Message);
+        var question = Assert.Single(PlanMatcher.Match([Line(code, name)], RealFiles.MainTerm()).Questions);
+        Assert.EndsWith(expected, question.Message);
+        Assert.Equal("1910011250", question.Options[0].Value);
+    }
+
+    [Theory]
+    [InlineData("8+", "B+")]
+    [InlineData("13", "B")]
+    [InlineData("4-", "A-")]
+    [InlineData("X", null)]
+    public void An_unreadable_grade_is_asked_about_with_the_likely_one_first(string raw, string? likely)
+    {
+        PlanLine[] lines = [Line("1910011250", "تراكيب البيانات") with { Grade = null, RawGrade = raw }];
+        var question = Assert.Single(PlanMatcher.Match(lines, RealFiles.MainTerm()).Questions);
+        Assert.Contains($"\"{raw}\"", question.Message);
+        Assert.Equal(likely is null ? "ناجح أو معفى" : $"نعم، {likely}", question.Options[0].Label);
+    }
+
+    [Fact]
+    public void Hours_that_differ_from_the_catalog_are_asked_about()
+    {
+        var question = Assert.Single(PlanMatcher.Match([new("1910011250", "تراكيب البيانات", 8, Grade.B, "2024-1")], RealFiles.MainTerm()).Questions);
+        Assert.Equal(("3", true), (question.Options[0].Value, question.Options.Any(o => o.Value == "8")));
+    }
+
+    [Fact]
+    public void A_misread_term_is_asked_about_and_puts_the_attempts_in_order()
+    {
+        // Read as the newest one, but the student says that it is the oldest: the other grade counts.
+        PlanLine[] lines =
+        [
+            new("1910011250", "تراكيب البيانات", 3, Grade.B, "2024-1"),
+            new("1910011250", "تراكيب البيانات", 3, Grade.F, "2O25-1"),
+            new("1910011100", "مقدمة في البرمجة", 3, Grade.A, "2023-1"),
+        ];
+        var question = Assert.Single(PlanMatcher.Match(lines, RealFiles.MainTerm()).Questions);
+        Assert.Equal(["2025-1", "2024-1", "2023-1"], question.Options.Select(o => o.Value));
+        var match = PlanMatcher.Match(lines, RealFiles.MainTerm(), new Dictionary<string, string> { [question.Id] = "2023-1" });
+        Assert.Equal(Grade.B, match.Attempts.Last(a => a.CourseCode == "1910011250").Grade);
     }
 
     [Fact]

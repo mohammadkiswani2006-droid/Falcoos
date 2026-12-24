@@ -1,3 +1,4 @@
+using SmartAdvisor.Business.Import;
 using SmartAdvisor.Business.Models;
 
 namespace SmartAdvisor.Business.Matching;
@@ -5,8 +6,10 @@ namespace SmartAdvisor.Business.Matching;
 /// <summary>One line as it was read from a study plan, before anything is trusted.</summary>
 /// <param name="Name">Empty when the plan was a picture, because Arabic names are not read from it.</param>
 /// <param name="Grade">Null when a grade is printed but cannot be read: the student is asked, never guessed.</param>
+/// <param name="RawGrade">What is printed for the grade, kept only when it cannot be read.</param>
 /// <param name="EquivalentCode">The code printed after "مك", when the university made two codes equivalent.</param>
-public record PlanLine(string Code, string Name, int CreditHours, Grade? Grade, string Term, string? EquivalentCode = null)
+public record PlanLine(string Code, string Name, int CreditHours, Grade? Grade, string Term, string? EquivalentCode = null,
+    string? RawGrade = null)
 {
     /// <summary>Stands for hours that could not be read from a picture.</summary>
     public const int UnreadHours = -1;
@@ -51,27 +54,36 @@ public static class PlanMatcher
         }
 
         var kept = new List<Entry>();
+        var termsChanged = false;
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
             if (line.Grade is null)
             {
-                var grade = Ask(new($"grade-{i}", $"علامة {line.Name} {line.Code} في {line.Term} غير واضحة. ما هي؟", GradeOptions));
+                var grade = Ask(new($"grade-{i}", GradeQuestion(line), GradeChoices(line)));
                 if (grade is null) continue;
                 line = line with { Grade = Enum.Parse<Grade>(grade) };
             }
 
-            if (line.CreditHours == PlanLine.UnreadHours || line.Name == "")
+            if (WrongTerm(line.Term) is { } meantTerm)
             {
-                // Without a name, different hours are the sign of a code that was misread as another real one.
-                var course = term.FindCourse(CourseText.CleanCode(line.Code));
-                if (line.CreditHours == PlanLine.UnreadHours || course is not null && course.CreditHours != line.CreditHours)
-                {
-                    var hours = Ask(new($"hours-{i}", $"ساعات المادة {course?.Name} {line.Code} غير واضحة. كم ساعة مكتوب في خطتك؟",
-                        Enumerable.Range(0, 7).Select(h => new QuestionOption($"{h}", $"{h}")).ToList()));
-                    if (hours is null) continue;
-                    line = line with { CreditHours = int.Parse(hours) };
-                }
+                var others = lines.Select(l => l.Term).Where(t => t != "" && t != meantTerm && WrongTerm(t) is null).Distinct();
+                var answer = Ask(new($"term-{i}", $"فصل المادة {line.Name} {line.Code} مكتوب \"{line.Term}\". هل تقصد {meantTerm}؟",
+                    [new(meantTerm, $"نعم، {meantTerm}"), .. others.Select(t => new QuestionOption(t, t))]));
+                if (answer is null) continue;
+                line = line with { Term = answer };
+                termsChanged = true;
+            }
+
+            // Hours that differ from the catalog are a misread number, or a code that was misread as another real one.
+            // When the name belongs to another course, the question about the course itself comes first.
+            var exact = term.FindCourse(CourseText.CleanCode(line.Code));
+            var known = OnlyCourseNamed(line.Name, term) ?? exact;
+            if (line.CreditHours == PlanLine.UnreadHours || exact is not null && known == exact && exact.CreditHours != line.CreditHours)
+            {
+                var hours = Ask(HoursQuestion(i, line, known));
+                if (hours is null) continue;
+                line = line with { CreditHours = int.Parse(hours) };
             }
 
             var entry = Entry.From(i, line, term);
@@ -95,6 +107,9 @@ public static class PlanMatcher
             kept[twin] = best;
             notes.Add($"{first.PrintedCode} و{entry.PrintedCode} نفس المادة (معادلة)، فتحسب مرة واحدة.");
         }
+
+        // The lines were ordered by the term as it was read, and the last attempt is the one that counts.
+        if (termsChanged) kept = kept.OrderBy(k => PlanFile.TermOrder(k.Line.Term)).ToList();
 
         var found = new List<(string Code, Entry Entry)>();
         foreach (var entry in kept)
@@ -141,6 +156,42 @@ public static class PlanMatcher
         _ => $"{grade}".Replace("Plus", "+").Replace("Minus", "-"),
     };
 
+    private static string GradeQuestion(PlanLine line)
+    {
+        var course = $"{line.Name} {line.Code}".Trim();
+        return GradeText.Meant(line.RawGrade) is { } meant ? $"علامة {course} مكتوبة \"{line.RawGrade}\". هل تقصد {GradeLabel(meant)}؟"
+            : string.IsNullOrEmpty(line.RawGrade) ? $"علامة {course} غير واضحة. ما هي؟"
+            : $"علامة {course} مكتوبة \"{line.RawGrade}\" وهي غير معروفة. ما هي؟";
+    }
+
+    /// <summary>All the grades, with the likely one first.</summary>
+    private static IReadOnlyList<QuestionOption> GradeChoices(PlanLine line) =>
+        GradeText.Meant(line.RawGrade) is not { } meant ? GradeOptions
+        : [new($"{meant}", $"نعم، {GradeLabel(meant)}"), .. GradeOptions.Where(o => o.Value != $"{meant}")];
+
+    private static PlanQuestion HoursQuestion(int index, PlanLine line, Course? course)
+    {
+        var name = $"{(line.Name == "" ? course?.Name : line.Name)} {line.Code}".Trim();
+        var written = line.CreditHours == PlanLine.UnreadHours ? "غير واضحة" : $"مكتوبة {line.CreditHours}";
+        var numbers = Enumerable.Range(0, 7).Append(line.CreditHours).Where(h => h >= 0 && h != course?.CreditHours).Distinct().Order()
+            .Select(h => new QuestionOption($"{h}", $"{h}"));
+        return course is null
+            ? new($"hours-{index}", $"ساعات المادة {name} {written}. كم ساعة هي؟", numbers.ToList())
+            : new($"hours-{index}", $"ساعات المادة {name} {written}، وفي الكتالوج {course.CreditHours}. هل تقصد {course.CreditHours}؟",
+                [new($"{course.CreditHours}", $"نعم، {course.CreditHours}"), .. numbers]);
+    }
+
+    private static Course? OnlyCourseNamed(string name, TermData term)
+    {
+        var key = CourseText.NameKey(name);
+        var same = key == "" ? [] : term.Courses.Where(c => CourseText.NameKey(c.Name) == key).Take(2).ToList();
+        return same.Count == 1 ? same[0] : null;
+    }
+
+    /// <summary>The term that was probably meant when it has a letter in it, such as 2O24-1. Null when it is fine.</summary>
+    private static string? WrongTerm(string term) =>
+        PlanFile.IsMisreadTerm(term) ? CodeDifference.LikelyDigits(term) : null;
+
     private static QuestionOption Option(Entry e) =>
         new($"{e.Index}", $"{e.PrintedCode}: علامة {GradeLabel(e.Line.Grade)}، {e.Line.CreditHours} ساعات");
 
@@ -172,13 +223,28 @@ public static class PlanMatcher
         var letters = string.Join("، ", code.Where(char.IsLetter).Distinct());
         var hasLetterForDigit = letters != "" && suggestions.Count > 0 && suggestions.All(s => s.Value.All(char.IsDigit));
         var printed = name == "" ? code : $"{code} (\"{name}\")";
+
+        // When one course is the clear candidate, say what differs: "O here, did you mean 0?"
+        var meant = suggestions.Where(s => CodeDifference.Describe(code, s.Value) is not null).ToList();
+        if (meant.Any(s => sameName.Any(c => c.Code == s.Value))) meant.RemoveAll(s => sameName.All(c => c.Code != s.Value));
+        var nearest = meant.Min(s => CourseText.CodeDistance(code, s.Value));
+        if (meant.Count > 1) meant.RemoveAll(s => CourseText.CodeDistance(code, s.Value) != nearest);
+        var difference = exact is null && meant.Count == 1 ? CodeDifference.Describe(code, meant[0].Value) : null;
+        if (difference is not null)
+        {
+            suggestions.Remove(meant[0]);
+            suggestions.Insert(0, meant[0] with { Label = $"نعم، {meant[0].Label}" });
+        }
+
         var message =
+            code == "" ? $"رمز المادة \"{name}\" غير مقروء. أي مادة تقصد؟"
+            : difference is not null ? $"الرمز {printed} {difference}. هل تقصد {meant[0].Value}؟" :
             exact is not null ? $"الرمز {code} في الكتالوج هو \"{exact.Name}\"، ولكن المكتوب في خطتك \"{name}\". أي مادة هي؟"
             : hasLetterForDigit ? $"الرمز {printed} فيه حرف ({letters}) مكان رقم. أي مادة تقصد؟"
             : suggestions.Count > 0 ? $"الرمز {printed} غير موجود في الكتالوج. هل تقصد إحدى هذه المواد؟"
             : $"المادة {printed} غير موجودة في الكتالوج. هل هي مكتوبة هكذا في خطتك؟";
         if (exact is null)
-            suggestions.Add(new(code, "مادة من خارج الكتالوج، احسبها كما هي"));
+            suggestions.Add(new(code == "" ? name : code, "مادة من خارج الكتالوج، احسبها كما هي"));
 
         return new($"line-{entry.Index}", message, suggestions);
     }

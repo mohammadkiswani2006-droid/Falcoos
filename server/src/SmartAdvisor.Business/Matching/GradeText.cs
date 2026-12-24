@@ -60,6 +60,16 @@ public static class GradeText
         return parsed.Count == 1 ? parsed : [];
     }
 
+    /// <summary>The grade that an unreadable one looks like, such as B+ for "8+". Only for asking the student.</summary>
+    public static Grade? Meant(string? raw)
+    {
+        var text = Normalize(raw).Replace(" ", "").ToUpperInvariant();
+        if (text == "" || Parse(text).Count > 0) return null;
+        var fixedText = text.Replace("13", "B").Replace("8", "B").Replace("4", "A").Replace("0", "D").Replace("O", "D")
+            .Replace("(", "C").Replace("G", "C").Replace("€", "C").Replace("1", "I").Replace("L", "I").Replace("_", "-").Replace("T", "+");
+        return Parse(fixedText) is [var grade] ? grade : null;
+    }
+
     private static bool TryParseSingle(string raw, out Grade grade)
     {
         var compact = raw.Replace(" ", "");

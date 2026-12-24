@@ -98,7 +98,8 @@ internal static partial class PlanImage
         }
 
         return new(code.Text, "", Cell(2) is { Length: 1 } hours && char.IsAsciiDigit(hours[0]) ? hours[0] - '0' : PlanLine.UnreadHours,
-            GradeText.Parse(Cell(3)) is [var grade] ? grade : null, term.Text);
+            GradeText.Parse(Cell(3)) is [var grade] ? grade : null, term.Text,
+            RawGrade: GradeText.Meant(Cell(3)) is null ? null : Cell(3).Trim());
     }
 
     private static string ReadCell(TesseractEngine engine, Pix cell)

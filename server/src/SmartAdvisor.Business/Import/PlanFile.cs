@@ -26,7 +26,7 @@ public record PlanFileResult(PlanDocument? Plan, string? Error);
 /// </summary>
 public static partial class PlanFile
 {
-    private const double SameLine = 2, WrappedLine = 12;
+    private const double SameLine = 2, WrappedLine = 12, SplitGap = 6;
 
     public static PlanFileResult Read(byte[] content)
     {
@@ -123,7 +123,7 @@ public static partial class PlanFile
                     {
                         var cell = above.FirstOrDefault(c => word.Left >= c.Left && word.Right <= c.Right);
                         if (cell is null) continue;
-                        if (IsCode(word.Text)) cell.Equivalent = CourseText.CleanCode(word.Text);
+                        if (IsAnyCode(word.Text)) cell.Equivalent = CourseText.CleanCode(word.Text);
                         else cell.Name.Add(word.Text);
                     }
                 }
@@ -147,9 +147,9 @@ public static partial class PlanFile
 
     private static List<Cell> CellsOf(Row row)
     {
-        var codes = row.Words.Where(w => IsCode(w.Text)).ToList();
+        var codes = row.Words.Where(w => IsAnyCode(w.Text)).ToList();
         if (codes.Count == 0) return [];
-        var codeIsRight = IsCode(row.Words[0].Text);
+        var codeIsRight = IsAnyCode(row.Words[0].Text);
 
         var cells = new List<Cell>();
         for (var i = 0; i < codes.Count; i++)
@@ -161,24 +161,56 @@ public static partial class PlanFile
             var words = row.Words.Where(w => w != codes[i] && w.Left >= left && w.Right <= right).ToList();
             if (!codeIsRight) words.Reverse(); // away from the code: name, hours, grade, term
 
-            var hoursAt = words.FindLastIndex(w => w.Text.Length == 1 && char.IsAsciiDigit(w.Text[0]));
-            if (hoursAt < 0) continue;
-            var name = words.Take(hoursAt).Select(w => w.Text).ToList();
-            if (!codeIsRight) name.Reverse();
-            var rest = words.Skip(hoursAt + 1).Select(w => w.Text).ToList();
+            if (Split(words.Select(w => w.Text).ToList(), codeIsRight) is not { } parts) continue;
             cells.Add(new Cell
             {
-                Code = codes[i].Text, Left = left, Right = right, Hours = words[hoursAt].Text[0] - '0', Name = name,
-                Grade = string.Concat(rest.Where(t => !IsTerm(t))), Term = string.Join(' ', rest.Where(IsTerm)),
+                Code = codes[i].Text, Left = left, Right = right, Hours = parts.Hours, Name = parts.Name,
+                Grade = parts.Grade, Term = parts.Term,
             });
         }
         return cells;
     }
 
+    /// <summary>
+    /// Takes the words after a code apart: name, hours, grade, term. Hours that cannot be read stay unread, so the
+    /// student is asked and the line is not lost. Null when this is not a course line.
+    /// </summary>
+    private static (List<string> Name, int Hours, string Grade, string Term)? Split(List<string> words, bool nameIsInOrder)
+    {
+        static bool IsRead(string grade) => GradeText.Parse(grade).Count > 0;
+        static bool IsNumber(string t) => t.Length == 1 && char.IsAsciiDigit(t[0]);
+
+        var term = string.Join(' ', words.Where(IsTerm));
+        var others = words.Where(w => !IsTerm(w)).ToList();
+        var at = others.FindLastIndex(IsNumber);
+        // An 8 after the hours is a misread B.
+        if (at > 0 && at == others.Count - 1 && others[at] == "8" && IsNumber(others[at - 1])) at--;
+
+        var end = at + 1;
+        var hours = at < 0 ? PlanLine.UnreadHours : others[at][0] - '0';
+        var rest = others.Skip(end).ToList();
+        if (at < 0 || rest.Count == 2 && rest[0].Length == 1 && IsRead(rest[1]) && !IsRead(string.Concat(rest)))
+        {
+            // No hours, or something like "O" in their place. What is before the last short words is the name.
+            var start = others.Count;
+            while (start > end && others.Count - start < 2 && (IsRead(others[start - 1]) || others[start - 1].Length <= 2 && others[start - 1].All(char.IsAscii))) start--;
+            if (start == others.Count && term == "") return null;
+            hours = PlanLine.UnreadHours;
+            rest = others.Skip(start).ToList();
+            if (rest.Count == 2) rest.RemoveAt(0);
+            else if (rest.Count == 1 && !IsRead(rest[0]) && GradeText.Meant(rest[0]) is null) rest.Clear();
+            at = start;
+        }
+        var name = others.Take(at).ToList();
+        if (!nameIsInOrder) name.Reverse();
+        return (name, hours, string.Concat(rest), term);
+    }
+
     private static IEnumerable<PlanLine> ToLines(Cell cell)
     {
         var name = string.Join(' ', cell.Name.Where(n => n != "مك"));
-        PlanLine Line(Grade? grade) => new(cell.Code, name, cell.Hours, grade, cell.Term, cell.Equivalent);
+        PlanLine Line(Grade? grade) => new(cell.Code, name, cell.Hours, grade, cell.Term, cell.Equivalent,
+            grade is null && cell.Grade.Length is > 0 and <= 6 ? cell.Grade : null);
 
         // "تدرس/هـ" gives two attempts: the F counts until the new grade comes.
         var grades = GradeText.Parse(cell.Grade);
@@ -194,14 +226,36 @@ public static partial class PlanFile
             if (rows.Count == 0 || rows[^1].Y - y > SameLine) rows.Add(new(y, []));
             rows[^1].Words.Add(new(Readable(word.Text), word.BoundingBox.Left, word.BoundingBox.Right));
         }
-        foreach (var row in rows) row.Words.Sort((a, b) => b.Right.CompareTo(a.Right));
+        foreach (var row in rows)
+        {
+            row.Words.Sort((a, b) => b.Right.CompareTo(a.Right));
+            JoinSplitWords(row.Words);
+        }
         return rows;
+    }
+
+    /// <summary>Puts back together a code or a term that was printed with spaces in it: "1910 011250", "2024 - 1".</summary>
+    private static void JoinSplitWords(List<Word> words)
+    {
+        for (var i = words.Count - 2; i >= 0; i--)
+        {
+            var (right, left) = (words[i], words[i + 1]);
+            if (right.Left - left.Right > SplitGap) continue;
+            var text = left.Text + right.Text;
+            var isCode = left.Text.Length is >= 2 and < 7 && right.Text.Length is >= 2 and < 9 && !IsTerm(right.Text)
+                && text.Length is >= 9 and <= 12 && text.All(char.IsAsciiDigit);
+            if (!isCode && !TermPart().IsMatch(text)) continue;
+            words[i] = new(text, left.Left, right.Right);
+            words.RemoveAt(i + 1);
+            i = Math.Min(i + 1, words.Count - 1); // the joined word may join its next one too
+        }
     }
 
     /// <summary>A PDF keeps Arabic letters as drawn shapes from left to right. This gives back normal text.</summary>
     private static string Readable(string text)
     {
-        if (text.Any(c => char.GetUnicodeCategory(c) == UnicodeCategory.OtherLetter))
+        // A code with one Arabic letter in it is still written from left to right.
+        if (text.Count(c => char.GetUnicodeCategory(c) == UnicodeCategory.OtherLetter) > text.Count(char.IsAsciiDigit))
             text = new string(text.Reverse().ToArray());
         return CourseText.LatinDigits(CourseText.ArabicLetters(text.Normalize(NormalizationForm.FormKC)));
     }
@@ -210,10 +264,28 @@ public static partial class PlanFile
     internal static bool IsCode(string text) =>
         text.Length is >= 7 and <= 12 && text.All(char.IsAsciiLetterOrDigit) && text.Count(char.IsAsciiDigit) * 2 >= text.Length;
 
-    private static bool IsTerm(string text) => TermText().IsMatch(text);
-
-    private static int TermOrder(string term)
+    /// <summary>
+    /// Also a code with a dash, a dot or an Arabic letter in it, or with nothing but letters that look like digits.
+    /// Only for the words of a PDF table: the student is asked about it later.
+    /// </summary>
+    private static bool IsAnyCode(string text)
     {
+        if (IsTerm(text) || YearRange().IsMatch(text)) return false;
+        var clean = CourseText.CleanCode(text);
+        if (clean.Length is < 7 or > 12 || !clean.Any(char.IsAsciiDigit)) return false;
+        return clean.Count(char.IsAsciiDigit) * 2 >= clean.Length || clean.All(CodeDifference.LooksLikeDigit);
+    }
+
+    private static bool IsTerm(string text) => TermText().IsMatch(text) || IsMisreadTerm(text);
+
+    /// <summary>A year with a letter in it, such as 2O24-1.</summary>
+    internal static bool IsMisreadTerm(string text) =>
+        text.Length is 4 or 6 && !TermText().IsMatch(text) && text.Any(char.IsAsciiDigit)
+        && TermText().IsMatch(CodeDifference.LikelyDigits(text));
+
+    internal static int TermOrder(string term)
+    {
+        if (IsMisreadTerm(term)) term = CodeDifference.LikelyDigits(term);
         var numbers = NumberText().Matches(term).Select(m => int.Parse(m.Value)).ToList();
         if (numbers.Count == 0) return int.MaxValue;
         var part = numbers.Count > 1 ? numbers[1] : term.Contains("الأول") ? 1 : term.Contains("الثاني") ? 2 : 3;
@@ -236,4 +308,10 @@ public static partial class PlanFile
 
     [GeneratedRegex(@"^(20\d\d(-[1-3])?|الأول|الثاني|الصيفي)$")]
     private static partial Regex TermText();
+
+    [GeneratedRegex(@"^(20\d\d-|-[1-3]|20\d\d-[1-3])$")]
+    private static partial Regex TermPart();
+
+    [GeneratedRegex(@"^20\d\d\D20\d\d$")]
+    private static partial Regex YearRange();
 }
