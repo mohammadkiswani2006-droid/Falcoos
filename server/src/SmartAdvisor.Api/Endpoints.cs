@@ -16,6 +16,7 @@ public record NewLineRequest(string Code, string Grade, string? Term);
 public record SuggestRequest(string? Text, bool Overload);
 public record SaveRequest(List<SectionKey> Sections, string? RequestText, bool AskAdvisor);
 public record DecisionRequest(bool Approve, string? Note);
+public record ReviewRequest(int Stars, string? Name, string? Comment);
 public record QuestionRequest(string? Question);
 public record WhatIfRequest(string Code, WhatIfAction Action, string? Grade);
 
@@ -45,6 +46,13 @@ public static class Endpoints
             return Results.Ok(advisor.Advise(term.Data, student).Select(a => a.ToView(term, record)));
         }).RequireAuthorization(Roles.Student);
 
+        var reviews = api.MapGroup("/reviews/{code}").RequireAuthorization(Roles.Advisor);
+        reviews.MapPut("/", async (string code, ReviewRequest request, ClaimsPrincipal user, ITermService terms, IReviewService service) =>
+            (await terms.LoadAsync()).Data.FindCourse(code) is not { } course ? Results.NotFound()
+            : await service.SaveAsync(user.Id(), request.Name, course.Code, request.Stars, request.Comment) ? Results.NoContent()
+            : Results.BadRequest(new { Error = "اختر من نجمة إلى خمس، واكتب التعليق والاسم." }));
+        reviews.MapDelete("/", (string code, ClaimsPrincipal user, IReviewService service) => service.DeleteAsync(user.Id(), code));
+
         api.MapPost("/what-if", WhatIfAsync).RequireAuthorization(Roles.Student);
         api.MapPost("/questions", QuestionAsync);
 
@@ -55,7 +63,7 @@ public static class Endpoints
     }
 
     private static async Task<IResult> StateAsync(ClaimsPrincipal user, ITermService terms, IPlanService plans,
-        IScheduleService schedules, RegistrationPolicy policy, IReadOnlyList<Account> accounts)
+        IScheduleService schedules, IReviewService reviews, RegistrationPolicy policy, IReadOnlyList<Account> accounts)
     {
         var term = await terms.LoadAsync();
         var isStudent = user.IsInRole(Roles.Student);
@@ -68,6 +76,7 @@ public static class Endpoints
             Dataset = term.ToView(),
             Plan = plan?.ToView(term.Data, policy),
             Schedules = saved.Select(s => ToView(s, accounts)),
+            Reviews = (await reviews.AllAsync()).Where(r => term.Data.FindCourse(r.CourseCode) is not null),
         });
     }
 
@@ -119,13 +128,13 @@ public static class Endpoints
     private static void MapSchedules(RouteGroupBuilder api)
     {
         api.MapPost("/schedules/suggest", async (SuggestRequest request, ClaimsPrincipal user, ITermService terms,
-            IPlanService plans, ScheduleBuilder builder, RegistrationPolicy policy) =>
+            IPlanService plans, SmartRequestReader reader, ScheduleBuilder builder, RegistrationPolicy policy) =>
         {
             var term = await terms.LoadAsync();
             if (await StudentAsync(user, plans, term) is not { } student) return NoPlan();
             var record = new AcademicRecord(student.Attempts);
             var text = request.Text ?? "";
-            var understood = RequestReader.Read(text, term.Data);
+            var (understood, byModel) = await reader.ReadAsync(text, term.Data);
             // This only allows a proposal above 18 hours: it cannot be confirmed before the advisor approves it.
             var result = understood.CanBuild
                 ? builder.Build(term.Data, student with { AdvisorApproved = request.Overload }, understood.Request)
@@ -134,6 +143,7 @@ public static class Endpoints
             {
                 Understood = understood.Items.Select(i => new UnderstoodView(i.IsCondition ? "condition" : "preference", i.Text))
                     .Concat(understood.NotUnderstood.Select(t => new UnderstoodView(GuideQuestions.IsCommand(t) ? "refused" : "unknown", t))),
+                ReadByAi = byModel,
                 Options = result.Options.Select((o, i) => o.ToView(term, record, policy, $"{i + 1}")),
                 Notes = result.Notes.Select(n => n.ToNote()),
                 Refused = !GuideQuestions.IsCommand(text) ? [] : new[]

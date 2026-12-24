@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/AppLayout';
 import { AdminDataPage } from './pages/AdminDataPage';
+import { CourseReviewsPage } from './pages/CourseReviewsPage';
 import { DirectSchedulePage } from './pages/DirectSchedulePage';
 import { EligibilityPage } from './pages/EligibilityPage';
 import { GuideQaPage } from './pages/GuideQaPage';
@@ -63,6 +64,7 @@ export function App() {
           <Route path="/schedule" element={only('student', <ScheduleBuilderPage />)} />
           <Route path="/what-if" element={only('student', <WhatIfPage />)} />
           <Route path="/advisor" element={only('advisor', <UnionAdvisorPage />)} />
+          <Route path="/reviews" element={<CourseReviewsPage />} />
           <Route path="/schedule/:scheduleId" element={<DirectSchedulePage />} />
           <Route path="/admin" element={<AdminDataPage />} />
           <Route path="/qa" element={<GuideQaPage />} />

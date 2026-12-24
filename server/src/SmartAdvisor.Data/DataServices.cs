@@ -14,6 +14,10 @@ public static class DataServices
     public static async Task CreateDatabaseAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<AdvisorDbContext>().Database.EnsureCreatedAsync();
+        var database = scope.ServiceProvider.GetRequiredService<AdvisorDbContext>().Database;
+        if (await database.EnsureCreatedAsync()) return;
+        // The file is from an earlier version: add the tables it does not have, and leave the others as they are.
+        await database.ExecuteSqlRawAsync(database.GenerateCreateScript()
+            .Replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ").Replace("CREATE INDEX ", "CREATE INDEX IF NOT EXISTS "));
     }
 }

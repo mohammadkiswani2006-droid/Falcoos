@@ -161,8 +161,18 @@ export interface ScheduleOption {
   sections: { courseCode: string; sectionNumber: string }[];
 }
 
+/** An opinion of a union advisor. It never changes the rules or the schedules. */
+export interface CourseReview {
+  authorId: string;
+  authorName: string;
+  courseCode: string;
+  stars: number;
+  comment: string;
+}
+
 export interface ScheduleResult {
   understood: { kind: 'condition' | 'preference' | 'refused' | 'unknown'; text: Bi }[];
+  readByAi: boolean;
   options: ScheduleOption[];
   notes: Bi[];
   refused: Bi[];

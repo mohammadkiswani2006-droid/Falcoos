@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
+  Star,
   Trash2,
   UserCheck,
   X,
@@ -44,6 +45,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   ];
   const primaryNav = items.filter((i) => i.roles.includes(me.role));
   const secondaryNav: Omit<(typeof items)[number], 'roles'>[] = [
+    { to: '/reviews', icon: Star, label: { ar: 'تقييم المواد', en: 'Course Reviews' } },
     { to: '/qa', icon: HelpCircle, label: { ar: 'اسأل الدليل', en: 'Help & Guide' } },
     { to: '/admin', icon: Database, label: { ar: 'بيانات التسجيل', en: 'Term Data' } },
   ];
@@ -282,13 +284,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <ul className="mt-4 list-disc space-y-2 ps-5 text-xs leading-relaxed text-slate-700">
               {(lang === 'ar'
                 ? [
-                    'لا يستخدم المشروع أي نموذج ذكاء اصطناعي خارجي. القراءة والقواعد والجداول كلها على سيرفر المشروع.',
+                    'قد يقرأ نموذج ذكاء اصطناعي (Google Gemini) نص طلب الجدول فقط، بعد إخفاء الاسم المعرَّف به والأرقام الطويلة. لا تصله الخطة ولا العلامات، والقواعد والجداول كلها على سيرفر المشروع.',
                     'نحفظ من الخطة المواد والعلامات والمعدل والساعات فقط. الاسم والرقم الجامعي لا يحفظان.',
                     'كل طالب يرى بياناته فقط، والسيرفر هو الذي يتحقق من ذلك في كل طلب.',
                     'المرشد يرى الجدول فقط بعد أن يطلب الطالب مراجعته.',
                   ]
                 : [
-                    'The project uses no external AI model. Reading, rules and schedules all run on the project server.',
+                    'An AI model (Google Gemini) may read only the text of a schedule request, after an introduced name and long numbers are hidden. It never gets the plan or grades. Rules and schedules run on the project server.',
                     'From the plan only courses, grades, GPA and hours are stored. The name and university number are not.',
                     'Each student sees only their own data, and the server checks this on every request.',
                     'The advisor sees a schedule only after its owner asks for a review.',

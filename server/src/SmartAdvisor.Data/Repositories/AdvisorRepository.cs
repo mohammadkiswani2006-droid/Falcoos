@@ -16,6 +16,10 @@ public interface IAdvisorRepository
     Task<List<SavedSchedule>> GetSubmittedSchedulesAsync();
     Task SaveScheduleAsync(SavedSchedule schedule);
 
+    Task<List<CourseReview>> GetReviewsAsync();
+    Task SaveReviewAsync(CourseReview review);
+    Task DeleteReviewAsync(string id);
+
     /// <summary>Deletes the plan and the schedules made from it.</summary>
     Task DeleteStudentDataAsync(string ownerId);
 }
@@ -53,6 +57,16 @@ public class AdvisorRepository(AdvisorDbContext db) : IAdvisorRepository
         await PutAsync(schedule, schedule.Id);
         await db.SaveChangesAsync();
     }
+
+    public Task<List<CourseReview>> GetReviewsAsync() => db.Reviews.AsNoTracking().OrderBy(r => r.UpdatedAt).ToListAsync();
+
+    public async Task SaveReviewAsync(CourseReview review)
+    {
+        await PutAsync(review, review.Id);
+        await db.SaveChangesAsync();
+    }
+
+    public Task DeleteReviewAsync(string id) => db.Reviews.Where(r => r.Id == id).ExecuteDeleteAsync();
 
     public async Task DeleteStudentDataAsync(string ownerId)
     {

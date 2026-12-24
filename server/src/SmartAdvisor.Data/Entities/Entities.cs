@@ -35,3 +35,15 @@ public class SavedSchedule
     public string AdvisorNote { get; set; } = "";
     public DateTime CreatedAt { get; set; }
 }
+
+/// <summary>What one union advisor wrote about one course. Every student sees it.</summary>
+public class CourseReview
+{
+    public required string Id { get; set; }
+    public required string AuthorId { get; set; }
+    public required string AuthorName { get; set; }
+    public required string CourseCode { get; set; }
+    public int Stars { get; set; }
+    public required string Comment { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}

@@ -7,13 +7,14 @@ import { Link } from 'react-router-dom';
 import { CitationCard } from '../components/CitationCard';
 import { CourseCover } from '../components/CourseCover';
 import { Loading } from '../components/Loading';
+import { ReviewList } from '../components/ReviewList';
 import { pick } from '../lib/i18n';
 import { useApi } from '../lib/api';
 import type { Eligibility, EligibilityStatus } from '../lib/types';
 import { useAppStore } from '../store/useAppStore';
 
 export function EligibilityPage() {
-  const { lang, plan } = useAppStore();
+  const { lang, plan, reviews } = useAppStore();
   const { data: all } = useApi<Eligibility[]>(plan?.confirmed ? '/eligibility' : null);
   const [filter, setFilter] = useState<'all' | 'allowed' | 'blocked' | 'passed'>('all');
   const [query, setQuery] = useState('');
@@ -249,6 +250,7 @@ export function EligibilityPage() {
                   <CitationCard key={idx} citation={c} lang={lang} compact />
                 ))}
               </div>
+              <ReviewList reviews={reviews.filter((r) => r.courseCode === el.course.code)} lang={lang} />
               </div>
             </div>
           );

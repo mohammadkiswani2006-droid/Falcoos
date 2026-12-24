@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { api, ApiError } from '../lib/api';
 import type { Lang } from '../lib/i18n';
-import type { Actor, DataIssue, Dataset, Grade, SavedSchedule, ScheduleOption, StudentPlan } from '../lib/types';
+import type { Actor, CourseReview, DataIssue, Dataset, Grade, SavedSchedule, ScheduleOption, StudentPlan } from '../lib/types';
 
 export type FileKind = 'catalog' | 'timetable' | 'guide';
 
@@ -12,6 +12,7 @@ interface ServerState {
   dataset: Dataset;
   plan: StudentPlan | null;
   schedules: SavedSchedule[];
+  reviews: CourseReview[];
 }
 
 interface AppState {
@@ -21,6 +22,7 @@ interface AppState {
   dataset: Dataset | null;
   plan: StudentPlan | null; // of the signed-in student only
   schedules: SavedSchedule[]; // own ones for a student, submitted ones for the advisor
+  reviews: CourseReview[]; // of all advisors
   lastRequest: string;
   notice: string | null; // why the last change was refused
   version: number; // goes up after every change, so open pages load again
@@ -47,21 +49,31 @@ interface AppState {
   saveSchedule: (option: ScheduleOption, requestText: string, askAdvisor: boolean) => Promise<void>;
   confirmSchedule: (id: string) => Promise<void>;
   decide: (id: string, approve: boolean, note: string) => Promise<void>;
+
+  /** False when the server refused it. */
+  saveReview: (code: string, review: { stars: number; name: string; comment: string }) => Promise<boolean>;
+  deleteReview: (code: string) => Promise<boolean>;
 }
 
 const LANG_KEY = 'falcoos-lang';
-const nobody = { me: null, dataset: null, plan: null, schedules: [], lastRequest: '' };
+const nobody = { me: null, dataset: null, plan: null, schedules: [], reviews: [], lastRequest: '' };
 
 export const useAppStore = create<AppState>((set, get) => {
-  const change = async (action: Promise<unknown>) => {
+  const tryChange = async (action: Promise<unknown>) => {
+    let done = false;
     try {
       await action;
       set({ notice: null });
+      done = true;
     } catch (e) {
       const refused = get().lang === 'ar' ? 'لم يتم التغيير. راجع البيانات وحاول مرة أخرى.' : 'Nothing was changed. Check the data and try again.';
       set({ notice: (e as ApiError).message || refused });
     }
     await get().refresh(); // also after a refusal, so the page shows what the server really has
+    return done;
+  };
+  const change = async (action: Promise<unknown>) => {
+    await tryChange(action);
   };
 
   return {
@@ -139,5 +151,8 @@ export const useAppStore = create<AppState>((set, get) => {
       change(api.post('/schedules', { sections: option.sections, requestText, askAdvisor })),
     confirmSchedule: (id) => change(api.post(`/schedules/${id}/confirm`)),
     decide: (id, approve, note) => change(api.post(`/schedules/${id}/decision`, { approve, note })),
+
+    saveReview: (code, review) => tryChange(api.put(`/reviews/${code}`, review)),
+    deleteReview: (code) => tryChange(api.remove(`/reviews/${code}`)),
   };
 });

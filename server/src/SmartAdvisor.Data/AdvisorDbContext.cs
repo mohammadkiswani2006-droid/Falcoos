@@ -8,6 +8,7 @@ public class AdvisorDbContext(DbContextOptions<AdvisorDbContext> options) : DbCo
     public DbSet<StoredFile> Files => Set<StoredFile>();
     public DbSet<StoredPlan> Plans => Set<StoredPlan>();
     public DbSet<SavedSchedule> Schedules => Set<SavedSchedule>();
+    public DbSet<CourseReview> Reviews => Set<CourseReview>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {

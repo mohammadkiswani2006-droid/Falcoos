@@ -181,6 +181,13 @@ export function ScheduleBuilderPage() {
           <h3 className="font-bold text-base text-slate-900">
             {lang === 'ar' ? 'ماذا فهم النظام من طلبك؟' : 'What the System Understood'}
           </h3>
+          {result.readByAi && (
+            <p className="mt-1 text-xs text-slate-600">
+              {lang === 'ar'
+                ? 'قرأ الذكاء الاصطناعي نص طلبك فقط. اختيار المواد وفحص القواعد يتمان في الخادم.'
+                : 'AI read only the text of your request. The server chooses the courses and checks the rules.'}
+            </p>
+          )}
           <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
             <table className="w-full text-xs">
               <thead className="bg-slate-50 text-slate-600">
