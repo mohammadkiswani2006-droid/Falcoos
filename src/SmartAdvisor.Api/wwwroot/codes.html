@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تجربة أرقام المواد</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:20px 16px 40px;font:16px/1.6 "Segoe UI",Tahoma,sans-serif;color:#101418;background:#fff}
+h1{font-size:28px;margin:0}h2{font-size:20px;margin:24px 0 8px}p{margin:4px 0 14px}
+button{font:inherit;min-height:44px;padding:6px 14px;border:1px solid #101418;background:#fff;color:inherit;border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:#ffd84a}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:8px;border-bottom:1px solid #d9dde0}
+.box{padding:16px;border-radius:8px;margin-top:12px}.ok{background:#d9f2de}.ask{background:#fff1b8}.bad{background:#fbdcd8}.note{background:#eef0f1}
+</style>
+</head>
+<body>
+<h1>نفس المادة برقمين</h1>
+<p>أسطر الخطة هون أمثلة، بس الكتالوج والجدول من ملفات الجامعة الحقيقية. <a href="./">رجوع لتجربة القواعد</a></p>
+<div class="row" id="cases"></div>
+<div id="view" aria-live="polite"></div>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, parent, cls) => { const e = document.createElement(tag); e.textContent = text ?? ''; if (cls) e.className = cls; parent?.append(e); return e; };
+const line = (code, name, grade, term, equivalentCode = null) => ({ code, name, creditHours: 3, grade, term, equivalentCode });
+
+const cases = [
+  { name: 'مادة معادلة (مك)', dataset: 'report', lines: [
+    line('7703031002', 'الرياضيات المتقطعة', 'CPlus', '2022-2', '8810042001'),
+    line('8810042001', 'رياضيات متقطعة', 'CPlus', '2022-2', '7703031002')] },
+  { name: 'معادلة بعلامتين مختلفات', dataset: 'report', lines: [
+    line('7703031002', 'الرياضيات المتقطعة', 'C', '2022-2', '8810042001'),
+    line('8810042001', 'رياضيات متقطعة', 'A', '2022-2', '7703031002')] },
+  { name: 'رقم انقرأ غلط (O بدل 0)', dataset: 'main', lines: [
+    line('191OO1125O', 'تراكيب البيانات', 'B', '2025-1')] },
+  { name: 'رقم فيه e وZ', dataset: 'main', lines: [
+    line('1e1ZO1125o', 'تراكيب البيانات', 'B', '2025-1')] },
+  { name: 'الرقم لمادة والاسم لمادة', dataset: 'main', lines: [
+    line('1910011101', 'مقدمة في البرمجة', 'B', '2024-1')] },
+  { name: 'مادة معادة (F ثم C)', dataset: 'main', lines: [
+    line('110101102', 'التفاضل والتكامل 2', 'F', '2024-2'),
+    line('110101102', 'التفاضل والتكامل 2', 'C', '2025-1')] },
+  { name: 'مشروع التخرج مطروح برقم ثاني', dataset: 'report', offering: '7704041121' },
+  { name: 'الرياضيات المتقطعة برقم ثاني', dataset: 'main', offering: '110101152' },
+];
+let current, answers;
+
+async function call(url, body) {
+  const r = await fetch(url, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function show() {
+  const chosen = current, view = document.createDocumentFragment();
+  try {
+    if (chosen.offering) {
+      const { course, sections, sameName } = await call(`/api/playground/offering/${chosen.dataset}/${chosen.offering}`);
+      el('h2', `${course.name} (${course.code})`, view);
+      el('p', `عدد شعبها برقمها الأصلي: ${sections}`, view);
+      for (const o of sameName) {
+        const box = el('div', '', view, 'box ask');
+        el('b', 'لقينا مادة بنفس الاسم برقم ثاني. هي نفسها؟', box);
+        el('p', `${o.name} (${o.code})${o.department ? ' · قسم ' + o.department : ''} · ساعاتها ${o.creditHours}، وبالكتالوج ${course.creditHours}`, box);
+        const row = el('div', '', box, 'row'), result = el('div', '', view, 'box note');
+        result.hidden = true;
+        const answer = text => { result.hidden = false; result.textContent = text; };
+        el('button', 'آه نفسها', row).onclick = () => answer(`بنعامل شعب ${o.code} كأنها ${course.code}، وبنحسبها ${o.creditHours} ساعات زي جدول الفصل.`);
+        el('button', 'لا، مادة ثانية', row).onclick = () => answer('بتضل مش مطروحة هالفصل، وما بنقترحها.');
+      }
+    } else {
+      const { match, gpa, completedHours } = await call('/api/playground/plan', { dataset: chosen.dataset, lines: chosen.lines, answers });
+      el('h2', 'المكتوب بالخطة', view);
+      const table = el('table', '', el('div', '', view, 'scroll'));
+      const head = el('tr', '', table); ['الرقم', 'الاسم', 'العلامة', 'الفصل', 'معادلة مع'].forEach(t => el('th', t, head));
+      for (const l of chosen.lines) { const tr = el('tr', '', table); [l.code, l.name, l.grade.replace('Plus', '+'), l.term, l.equivalentCode].forEach(t => el('td', t, tr)); }
+      for (const n of match.notes) el('div', n, view, 'box note');
+      for (const q of match.questions) {
+        const box = el('div', '', view, 'box ask'); el('b', q.message, box);
+        const row = el('div', '', box, 'row'); row.style.marginTop = '10px';
+        for (const o of q.options) el('button', o.label, row).onclick = () => { answers[q.id] = o.value; show(); };
+      }
+      if (match.isReady) {
+        const box = el('div', '', view, 'box ok');
+        el('b', `انحسبت: المعدل ${gpa}، والساعات المقطوعة ${completedHours}`, box);
+        for (const a of match.attempts) el('div', `${a.courseCode} بعلامة ${a.grade.replace('Plus', '+')}`, box);
+      } else el('p', 'ما بنحسب ولا إشي قبل ما الطالب يجاوب.', view).style.marginTop = '12px';
+    }
+  } catch (error) { el('div', 'السيرفر ما رد صح. ' + error.message, view, 'box bad'); }
+  if (chosen === current) $('view').replaceChildren(view);
+}
+
+cases.forEach((c, i) => el('button', c.name, $('cases')).onclick = () => {
+  current = c; answers = {};
+  [...$('cases').children].forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+  show();
+});
+$('cases').firstChild.click();
+</script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+[
+ {
+  "id": "s1001",
+  "dataset": "main",
+  "student": {
+   "attempts": [
+    {"courseCode": "1910011100", "creditHours": 3, "grade": "B"},
+    {"courseCode": "1910011101", "creditHours": 1, "grade": "AMinus"},
+    {"courseCode": "121601101", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "121602101", "creditHours": 3, "grade": "B"},
+    {"courseCode": "110101152", "creditHours": 3, "grade": "BMinus"},
+    {"courseCode": "110108101", "creditHours": 3, "grade": "C"},
+    {"courseCode": "1910011110", "creditHours": 3, "grade": "B"},
+    {"courseCode": "1910011111", "creditHours": 1, "grade": "A"},
+    {"courseCode": "1910011123", "creditHours": 3, "grade": "CPlus"},
+    {"courseCode": "110101102", "creditHours": 3, "grade": "F"},
+    {"courseCode": "110108103", "creditHours": 3, "grade": "B"},
+    {"courseCode": "1714041118", "creditHours": 3, "grade": "A"},
+    {"courseCode": "110101102", "creditHours": 3, "grade": "C"},
+    {"courseCode": "1910011250", "creditHours": 3, "grade": "CPlus"},
+    {"courseCode": "151003260", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "1701081136", "creditHours": 3, "grade": "Withdrawn"},
+    {"courseCode": "1714041117", "creditHours": 3, "grade": "AMinus"},
+    {"courseCode": "1910011240", "creditHours": 3, "grade": "C"},
+    {"courseCode": "1910011351", "creditHours": 3, "grade": "BMinus"},
+    {"courseCode": "1910011460", "creditHours": 3, "grade": "B"}
+   ],
+   "planHours": 132
+  }
+ },
+ {
+  "id": "s1002",
+  "dataset": "main",
+  "student": {
+   "attempts": [
+    {"courseCode": "1910011100", "creditHours": 3, "grade": "A"},
+    {"courseCode": "1910011101", "creditHours": 1, "grade": "A"},
+    {"courseCode": "121601101", "creditHours": 3, "grade": "AMinus"},
+    {"courseCode": "121602101", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "110101152", "creditHours": 3, "grade": "AMinus"},
+    {"courseCode": "110108101", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "1910011110", "creditHours": 3, "grade": "AMinus"},
+    {"courseCode": "1910011111", "creditHours": 1, "grade": "A"},
+    {"courseCode": "1910011123", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "110101102", "creditHours": 3, "grade": "B"},
+    {"courseCode": "110108103", "creditHours": 3, "grade": "AMinus"},
+    {"courseCode": "1910011250", "creditHours": 3, "grade": "AMinus"},
+    {"courseCode": "1910011212", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "1910011213", "creditHours": 1, "grade": "A"},
+    {"courseCode": "151003260", "creditHours": 3, "grade": "AMinus"},
+    {"courseCode": "1714041118", "creditHours": 3, "grade": "A"},
+    {"courseCode": "151002240", "creditHours": 3, "grade": "AMinus"},
+    {"courseCode": "151002241", "creditHours": 1, "grade": "A"},
+    {"courseCode": "1910011240", "creditHours": 3, "grade": "B"},
+    {"courseCode": "110101241", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "110408240", "creditHours": 3, "grade": "B"},
+    {"courseCode": "1910011351", "creditHours": 3, "grade": "B"},
+    {"courseCode": "1910011460", "creditHours": 3, "grade": "AMinus"},
+    {"courseCode": "1910011320", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "1714041117", "creditHours": 3, "grade": "A"},
+    {"courseCode": "110408343", "creditHours": 3, "grade": "B"},
+    {"courseCode": "110101408", "creditHours": 3, "grade": "BMinus"},
+    {"courseCode": "1910011431", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "1910011423", "creditHours": 3, "grade": "B"}
+   ],
+   "planHours": 132
+  }
+ },
+ {
+  "id": "s1003",
+  "dataset": "main",
+  "student": {
+   "attempts": [
+    {"courseCode": "1910011100", "creditHours": 3, "grade": "C"},
+    {"courseCode": "1910011101", "creditHours": 1, "grade": "BMinus"},
+    {"courseCode": "121601101", "creditHours": 3, "grade": "C"},
+    {"courseCode": "121602101", "creditHours": 3, "grade": "CMinus"},
+    {"courseCode": "110101152", "creditHours": 3, "grade": "DPlus"},
+    {"courseCode": "1910011110", "creditHours": 3, "grade": "D"},
+    {"courseCode": "1910011111", "creditHours": 1, "grade": "CPlus"},
+    {"courseCode": "110108101", "creditHours": 3, "grade": "F"},
+    {"courseCode": "1714041118", "creditHours": 3, "grade": "B"},
+    {"courseCode": "1910011123", "creditHours": 3, "grade": "DPlus"},
+    {"courseCode": "110108103", "creditHours": 3, "grade": "F"},
+    {"courseCode": "1714041117", "creditHours": 3, "grade": "BMinus"},
+    {"courseCode": "1910011250", "creditHours": 3, "grade": "F"},
+    {"courseCode": "151003260", "creditHours": 3, "grade": "CMinus"}
+   ],
+   "planHours": 132
+  }
+ },
+ {
+  "id": "report-sample",
+  "dataset": "report",
+  "student": {
+   "attempts": [
+    {"courseCode": "7701011101", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "7701011102", "creditHours": 3, "grade": "A"},
+    {"courseCode": "7701011103", "creditHours": 3, "grade": "B"},
+    {"courseCode": "7701011104", "creditHours": 2, "grade": "AMinus"},
+    {"courseCode": "7701011105", "creditHours": 2, "grade": "InProgress"},
+    {"courseCode": "7701011106", "creditHours": 2, "grade": "CPlus"},
+    {"courseCode": "7702021201", "creditHours": 3, "grade": "A"},
+    {"courseCode": "7702021202", "creditHours": 3, "grade": "BMinus"},
+    {"courseCode": "7702021203", "creditHours": 3, "grade": "A"},
+    {"courseCode": "7703031001", "creditHours": 3, "grade": "B"},
+    {"courseCode": "7703031002", "creditHours": 3, "grade": "CPlus"},
+    {"courseCode": "7703031003", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "7703031004", "creditHours": 1, "grade": "A"},
+    {"courseCode": "7703031005", "creditHours": 3, "grade": "C"},
+    {"courseCode": "7703031006", "creditHours": 3, "grade": "B"},
+    {"courseCode": "7703031007", "creditHours": 3, "grade": "CPlus"},
+    {"courseCode": "7703031008", "creditHours": 2, "grade": "AMinus"},
+    {"courseCode": "7704041101", "creditHours": 3, "grade": "B"},
+    {"courseCode": "7704041102", "creditHours": 1, "grade": "AMinus"},
+    {"courseCode": "7704041103", "creditHours": 3, "grade": "CPlus"},
+    {"courseCode": "7704041104", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "7704041105", "creditHours": 1, "grade": "A"},
+    {"courseCode": "7704041106", "creditHours": 3, "grade": "C"},
+    {"courseCode": "7704041107", "creditHours": 3, "grade": "BMinus"},
+    {"courseCode": "7704041108", "creditHours": 3, "grade": "CPlus"},
+    {"courseCode": "7704041109", "creditHours": 3, "grade": "B"},
+    {"courseCode": "7704041110", "creditHours": 3, "grade": "DPlus"},
+    {"courseCode": "7704041111", "creditHours": 1, "grade": "B"},
+    {"courseCode": "7704041112", "creditHours": 3, "grade": "A"},
+    {"courseCode": "7704041113", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "7704041114", "creditHours": 3, "grade": "CMinus"},
+    {"courseCode": "7704041115", "creditHours": 3, "grade": "D"},
+    {"courseCode": "7704041116", "creditHours": 3, "grade": "B"},
+    {"courseCode": "7704041117", "creditHours": 3, "grade": "InProgress"},
+    {"courseCode": "7704041118", "creditHours": 3, "grade": "F"},
+    {"courseCode": "7704041118", "creditHours": 3, "grade": "InProgress"},
+    {"courseCode": "7704041119", "creditHours": 1, "grade": "InProgress"},
+    {"courseCode": "7704041120", "creditHours": 3, "grade": "InProgress"},
+    {"courseCode": "7704041125", "creditHours": 3, "grade": "B"},
+    {"courseCode": "7704041126", "creditHours": 1, "grade": "A"},
+    {"courseCode": "7704041127", "creditHours": 3, "grade": "CPlus"},
+    {"courseCode": "7704041128", "creditHours": 3, "grade": "BMinus"},
+    {"courseCode": "7704041129", "creditHours": 2, "grade": "AMinus"},
+    {"courseCode": "7704041130", "creditHours": 1, "grade": "BPlus"},
+    {"courseCode": "7705051201", "creditHours": 3, "grade": "AMinus"},
+    {"courseCode": "7705051202", "creditHours": 3, "grade": "BPlus"},
+    {"courseCode": "7705051203", "creditHours": 3, "grade": "InProgress"},
+    {"courseCode": "1101096", "creditHours": 0, "grade": "Passed"},
+    {"courseCode": "1102096", "creditHours": 0, "grade": "Passed"},
+    {"courseCode": "7706061098", "creditHours": 3, "grade": "Passed"},
+    {"courseCode": "7706061099", "creditHours": 3, "grade": "Passed"}
+   ],
+   "planHours": 132,
+   "requirements": [
+    {
+     "name": "متطلبات الجامعة اجبارية",
+     "requiredHours": 15,
+     "courseCodes": [
+      "7701011101",
+      "7701011102",
+      "7701011103",
+      "7701011104",
+      "7701011105",
+      "7701011106"
+     ]
+    },
+    {
+     "name": "متطلبات الجامعة اختيارية",
+     "requiredHours": 9,
+     "courseCodes": [
+      "7702021201",
+      "7702021204",
+      "7702021202",
+      "7702021205",
+      "7702021206",
+      "7702021203",
+      "7702021207",
+      "7702021208",
+      "7702021209",
+      "7702021210"
+     ]
+    },
+    {
+     "name": "متطلبات الكلية اجبارية",
+     "requiredHours": 21,
+     "courseCodes": [
+      "7703031001",
+      "7703031002",
+      "7703031003",
+      "7703031004",
+      "7703031005",
+      "7703031006",
+      "7703031007",
+      "7703031008"
+     ]
+    },
+    {
+     "name": "متطلبات التخصص اجبارية",
+     "requiredHours": 75,
+     "courseCodes": [
+      "7704041101",
+      "7704041102",
+      "7704041103",
+      "7704041104",
+      "7704041105",
+      "7704041106",
+      "7704041107",
+      "7704041108",
+      "7704041109",
+      "7704041110",
+      "7704041111",
+      "7704041112",
+      "7704041113",
+      "7704041114",
+      "7704041115",
+      "7704041116",
+      "7704041117",
+      "7704041118",
+      "7704041119",
+      "7704041120",
+      "7704041125",
+      "7704041126",
+      "7704041127",
+      "7704041128",
+      "7704041129",
+      "7704041130",
+      "7704041121",
+      "7704041122",
+      "7704041123",
+      "7704041124"
+     ]
+    },
+    {
+     "name": "متطلبات التخصص اختيارية",
+     "requiredHours": 12,
+     "courseCodes": [
+      "7705051204",
+      "7705051201",
+      "7705051202",
+      "7705051205",
+      "7705051203",
+      "7705051206",
+      "7705051207"
+     ]
+    }
+   ]
+  }
+ }
+]

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SmartAdvisor.Api/SmartAdvisor.Api.csproj" />
+    <Project Path="src/SmartAdvisor.Business/SmartAdvisor.Business.csproj" />
+    <Project Path="src/SmartAdvisor.Data/SmartAdvisor.Data.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SmartAdvisor.Tests/SmartAdvisor.Tests.csproj" />
+  </Folder>
+</Solution>

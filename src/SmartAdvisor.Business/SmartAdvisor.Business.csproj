@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- PrivateAssets=compile hides Data from Api, so the presentation tier can only call Business. -->
+    <ProjectReference Include="..\SmartAdvisor.Data\SmartAdvisor.Data.csproj" PrivateAssets="compile" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
