@@ -43,7 +43,7 @@ Tests: `dotnet test server`
 
 | Page | Who | What it does |
 |---|---|---|
-| `/admin` | Admin | Uploads the catalog, the timetable and the guide. A wrong or swapped file is refused, and the data in use stays. |
+| `/admin` | Admin | Uploads the catalog, the timetable and the guide. A file uploaded in the wrong place goes to its own place. Any other wrong file is refused, and the data in use stays. |
 | `/plan` | Student | Reads a PDF, PNG or JPG plan. Anything unclear becomes a question, and nothing is used before the student confirms. |
 | `/eligible` | Student | Every course with its status, reason and source. |
 | `/schedule` | Student | Reads a request in Arabic or English, shows what was understood, and suggests up to three schedules. |

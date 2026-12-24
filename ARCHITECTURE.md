@@ -18,7 +18,7 @@ Data       server/src/SmartAdvisor.Data      SQLite through EF Core
 
 **The server decides, the browser shows.** The student is always the one in the login cookie, never an id sent by the browser. Another student's schedule returns 403. The advisor gets only the schedules sent for review (article 18). A schedule to save is sent as section numbers and is checked again on the server.
 
-**Files are kept as uploaded.** The catalog, timetable and guide are stored as they are and read again when needed. Columns are found by name, so a new term needs no code change. A swapped file is recognised by its columns and refused. A bad row is left out and reported with its line number.
+**Files are kept as uploaded.** The catalog, timetable and guide are stored as they are and read again when needed. Columns are found by name, so a new term needs no code change. A file uploaded in the wrong place is recognised by its columns, without AI, and saved in its own place. A file that is none of the three is refused. A bad row is left out and reported with its line number.
 
 **Quotes come from the guide in use.** The code holds only an article number and a few words that point to a sentence. The sentence shown is always copied from the uploaded guide.
 

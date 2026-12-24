@@ -14,7 +14,8 @@ public record ActiveTerm(
     TermData Data, IReadOnlyDictionary<int, GuideArticle> Guide, IReadOnlyDictionary<SourceFile, SourceInfo> Sources);
 
 /// <param name="Error">Set when the file is rejected. Then the file in use before it stays in use.</param>
-public record UploadResult(string? Error, IReadOnlyList<RowIssue> Issues);
+/// <param name="SavedAs">What the file really is, which can differ from the place it was uploaded to.</param>
+public record UploadResult(string? Error, IReadOnlyList<RowIssue> Issues, SourceFile? SavedAs = null);
 
 /// <param name="DataFolder">The files received with the project, used until the admin uploads others.</param>
 public record ReceivedData(string DataFolder)
@@ -66,10 +67,17 @@ internal class TermService(IAdvisorRepository repository, ReceivedData received)
     public async Task<UploadResult> UploadAsync(SourceFile kind, string name, byte[] content)
     {
         var result = Check(kind, content);
-        if (result.Error is not null) return result;
+        if (result.Error is not null)
+        {
+            // A good file in the wrong place goes to its own place, but only when it can be nothing else.
+            var fits = Enum.GetValues<SourceFile>().Where(k => k != kind && Check(k, content).Error is null).ToList();
+            if (fits.Count != 1) return result;
+            kind = fits[0];
+            result = Check(kind, content);
+        }
         await LoadAsync(); // the other two files must exist before one of them is replaced
         await repository.SaveFilesAsync(Stored(kind, name, content));
-        return result;
+        return result with { SavedAs = kind };
     }
 
     public Task UseReceivedAsync(string set) => repository.SaveFilesAsync(Enum.GetValues<SourceFile>()

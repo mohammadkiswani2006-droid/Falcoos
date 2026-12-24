@@ -1,5 +1,5 @@
 // Core Journey 1: Registration admin uploads course catalog, timetable, and optional guide.
-// Works dynamically on any valid CSV without code changes, and rejects wrong/swapped files with clear messages.
+// Works dynamically on any valid CSV without code changes, and moves a good file from the wrong place to its own, and rejects anything else with a clear message.
 import { AlertCircle, CheckCircle2, FileUp, Info, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { CitationCard } from '../components/CitationCard';
@@ -10,12 +10,19 @@ import { useAppStore, type FileKind } from '../store/useAppStore';
 
 const ALL_RULES: RuleCode[] = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'];
 
+const FILE_NAMES: Record<FileKind, { ar: string; en: string }> = {
+  catalog: { ar: 'دليل المواد', en: 'course catalog' },
+  timetable: { ar: 'الجدول الدراسي', en: 'timetable' },
+  guide: { ar: 'دليل التسجيل', en: 'registration guide' },
+};
+
 export function AdminDataPage() {
   const { lang, me, dataset, uploadFile, useReceived: loadReceived } = useAppStore();
   const canEdit = me?.role === 'admin';
 
   const [lastFeedback, setLastFeedback] = useState<{
     target: string;
+    moved: FileKind | null; // where a file from the wrong place went
     ok: boolean;
     issues: DataIssue[];
   } | null>(null);
@@ -24,7 +31,8 @@ export function AdminDataPage() {
 
   async function handleFile(kind: FileKind, file: File) {
     const result = await uploadFile(kind, file);
-    setLastFeedback({ target: file.name, ...result });
+    const savedAs = result.savedAs?.toLowerCase() as FileKind | undefined;
+    setLastFeedback({ target: file.name, moved: savedAs && savedAs !== kind ? savedAs : null, ...result });
   }
 
   if (!dataset) return null;
@@ -54,8 +62,8 @@ export function AdminDataPage() {
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               {lang === 'ar'
-                ? 'يقبل النظام أي ملف CSV جديد فوراً دون تعديل الكود، ويرفض الملفات الخاطئة أو المعكوسة برسالة واضحة.'
-                : 'Accepts any new CSV immediately with zero code changes, and rejects wrong or swapped files with a clear explanation.'}
+                ? 'يقبل النظام أي ملف CSV جديد فوراً دون تعديل الكود، وإذا وضعت ملفاً في مكان ملف آخر ينقله إلى مكانه الصحيح، ويرفض أي ملف غير ذلك برسالة واضحة.'
+                : 'Accepts any new CSV immediately with zero code changes, moves a file uploaded in the wrong place to the right one, and rejects anything else with a clear explanation.'}
             </p>
           </div>
           {canEdit && (
@@ -104,7 +112,7 @@ export function AdminDataPage() {
             <input
               type="file"
               disabled={!canEdit}
-              accept=".csv,text/csv"
+              accept=".csv,.md,.txt"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -138,7 +146,7 @@ export function AdminDataPage() {
             <input
               type="file"
               disabled={!canEdit}
-              accept=".csv,text/csv"
+              accept=".csv,.md,.txt"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -172,7 +180,7 @@ export function AdminDataPage() {
             <input
               type="file"
               disabled={!canEdit}
-              accept=".md,text/markdown,text/plain"
+              accept=".csv,.md,.txt"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -209,6 +217,13 @@ export function AdminDataPage() {
                     : 'File rejected (active dataset kept intact)'}
               </span>
             </div>
+            {lastFeedback.moved && (
+              <p className="mt-2 font-semibold">
+                {lang === 'ar'
+                  ? `هذا الملف هو ${FILE_NAMES[lastFeedback.moved].ar}، فوضعناه في مكانه الصحيح. باقي الملفات لم تتغير.`
+                  : `This file is the ${FILE_NAMES[lastFeedback.moved].en}, so it was put in its right place. The other files did not change.`}
+              </p>
+            )}
             <ul className="mt-2 space-y-1">
               {lastFeedback.issues.map((iss, idx) => (
                 <li key={idx} className="flex items-start gap-1.5">

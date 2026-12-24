@@ -7,6 +7,12 @@ import type { Actor, CourseReview, DataIssue, Dataset, Grade, SavedSchedule, Sch
 
 export type FileKind = 'catalog' | 'timetable' | 'guide';
 
+export interface UploadedFile {
+  ok: boolean;
+  savedAs: 'Catalog' | 'Timetable' | 'Guide' | null;
+  issues: DataIssue[];
+}
+
 interface ServerState {
   me: Actor;
   dataset: Dataset;
@@ -37,7 +43,8 @@ interface AppState {
   login: (id: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
 
-  uploadFile: (kind: FileKind, file: File) => Promise<{ ok: boolean; issues: DataIssue[] }>;
+  /** savedAs is what the file really is: a good file in the wrong place goes to its own place. */
+  uploadFile: (kind: FileKind, file: File) => Promise<UploadedFile>;
   useReceived: (set: 'main' | 'report-sample') => Promise<void>;
 
   /** Returns why the file was rejected, or null. */
@@ -132,12 +139,12 @@ export const useAppStore = create<AppState>((set, get) => {
 
     uploadFile: async (kind, file) => {
       try {
-        const result = await api.upload<{ ok: boolean; issues: DataIssue[] }>(`/admin/files/${kind}`, file);
+        const result = await api.upload<UploadedFile>(`/admin/files/${kind}`, file);
         if (result.ok) await get().refresh();
         return result;
       } catch (e) {
         const text = (e as ApiError).message || 'تعذر رفع الملف.';
-        return { ok: false, issues: [{ level: 'error', message: { ar: text, en: text } }] };
+        return { ok: false, savedAs: null, issues: [{ level: 'error', message: { ar: text, en: text } }] };
       }
     },
     useReceived: (name) => change(api.post(`/admin/received/${name}`)),
