@@ -17,12 +17,16 @@ import { useAppStore } from './store/useAppStore';
 const START = { student: '/', admin: '/admin', advisor: '/advisor' } as const;
 
 export function App() {
-  const { lang, status, me, refresh } = useAppStore();
+  const { lang, theme, status, me, refresh } = useAppStore();
 
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+  }, [theme]);
 
   useEffect(() => {
     refresh();

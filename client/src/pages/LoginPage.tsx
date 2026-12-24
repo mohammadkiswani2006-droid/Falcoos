@@ -1,9 +1,9 @@
-import { LogIn } from 'lucide-react';
+import { LogIn, Moon, Sun } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useAppStore } from '../store/useAppStore';
 
 export function LoginPage() {
-  const { lang, setLang, login } = useAppStore();
+  const { lang, setLang, theme, toggleTheme, login } = useAppStore();
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [failed, setFailed] = useState(false);
@@ -22,11 +22,21 @@ export function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#EDF4F8] p-4">
       <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-2">
           <h1 className="text-xl font-bold text-[#0E3D68]">{ar ? 'المرشد الذكي للتسجيل' : 'Smart Registration Advisor'}</h1>
-          <button type="button" onClick={() => setLang(ar ? 'en' : 'ar')} className="text-xs font-semibold text-slate-600 cursor-pointer">
-            {ar ? 'EN' : 'عربي'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark' ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5 text-[#0E3D68]" />}
+            </button>
+            <button type="button" onClick={() => setLang(ar ? 'en' : 'ar')} className="text-xs font-semibold text-slate-600 cursor-pointer">
+              {ar ? 'EN' : 'عربي'}
+            </button>
+          </div>
         </div>
         <p className="mt-1 text-xs text-slate-600">
           {ar ? 'دخول الطلاب ومسؤول التسجيل ومرشد الاتحاد' : 'For students, the registration admin and the union advisor'}

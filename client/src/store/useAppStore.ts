@@ -14,8 +14,11 @@ interface ServerState {
   schedules: SavedSchedule[];
 }
 
+export type Theme = 'light' | 'dark';
+
 interface AppState {
   lang: Lang;
+  theme: Theme;
   status: 'loading' | 'signed-out' | 'ready' | 'offline';
   me: Actor | null;
   dataset: Dataset | null;
@@ -26,6 +29,7 @@ interface AppState {
   version: number; // goes up after every change, so open pages load again
 
   setLang: (lang: Lang) => void;
+  toggleTheme: () => void;
   clearNotice: () => void;
   refresh: () => Promise<void>;
   login: (id: string, password: string) => Promise<boolean>;
@@ -50,6 +54,7 @@ interface AppState {
 }
 
 const LANG_KEY = 'falcoos-lang';
+const THEME_KEY = 'falcoos-theme';
 const nobody = { me: null, dataset: null, plan: null, schedules: [], lastRequest: '' };
 
 export const useAppStore = create<AppState>((set, get) => {
@@ -66,6 +71,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
   return {
     lang: localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar',
+    theme: localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light',
     status: 'loading',
     ...nobody,
     notice: null,
@@ -74,6 +80,12 @@ export const useAppStore = create<AppState>((set, get) => {
     setLang: (lang) => {
       localStorage.setItem(LANG_KEY, lang);
       set({ lang });
+    },
+
+    toggleTheme: () => {
+      const next: Theme = get().theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem(THEME_KEY, next);
+      set({ theme: next });
     },
 
     clearNotice: () => set({ notice: null }),
