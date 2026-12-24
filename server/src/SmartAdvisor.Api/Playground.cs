@@ -103,7 +103,7 @@ public static class Playground
         });
     }
 
-    private static string DataFolder(WebApplication app) => Path.Combine(app.Environment.ContentRootPath, "../../data");
+    private static string DataFolder(WebApplication app) => Path.Combine(app.Environment.ContentRootPath, "../../../data");
 
     private static TermData LoadTerm(WebApplication app, string dataset)
     {

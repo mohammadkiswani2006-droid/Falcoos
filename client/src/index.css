@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --ascend-bg: #f4f8fb;
+    --ascend-surface: #ffffff;
+    --ascend-tile: #ebf3f8;
+    --ascend-sky: #c9e8fb;
+    --ascend-sky-soft: #e6f4fd;
+    --ascend-navy: #0e3d68;
+    --ascend-navy-hover: #0a2e50;
+  }
+
+  html {
+    font-family: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background-color: var(--ascend-bg);
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background: linear-gradient(180deg, #eef6fb 0%, #f5f9fc 45%, #edf5fa 100%);
+    min-height: 100vh;
+  }
+}

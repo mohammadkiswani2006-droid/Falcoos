@@ -7,7 +7,7 @@ namespace SmartAdvisor.Tests;
 internal static class RealFiles
 {
     public static byte[] Bytes(string path, [CallerFilePath] string here = "") =>
-        File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(here)!, "../../data", path));
+        File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(here)!, "../../../data", path));
 
     public static TermData MainTerm() => Load("catalog.csv", "timetable_2026-2.csv");
 
