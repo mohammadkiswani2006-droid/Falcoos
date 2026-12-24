@@ -35,10 +35,12 @@ public static partial class CatalogFile
             // "90CH" means 90 completed hours, not a course.
             var needs = CsvTable.SplitList(table.Cell(cells, "prerequisites")).Select(CourseText.CleanCode).ToList();
             var hourRules = needs.Where(n => HoursRule().IsMatch(n)).ToList();
+            var notes = table.Cell(cells, "notes");
             courses.Add(code, (line, new Course(code, name, hours, difficulty,
                 needs.Except(hourRules).ToList(),
                 CsvTable.SplitList(table.Cell(cells, "corequisites")).Select(CourseText.CleanCode).ToList(),
-                hourRules.Count == 0 ? null : hourRules.Max(r => int.Parse(r[..^2])))));
+                hourRules.Count == 0 ? null : hourRules.Max(r => int.Parse(r[..^2])),
+                notes == "" ? null : notes)));
         }
 
         // The course is kept: a prerequisite we cannot find stays unmet, which is the safe side.

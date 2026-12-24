@@ -207,4 +207,47 @@ public class MatchingTests
         Assert.Equal("2010042101", candidate.Code);
         Assert.NotNull(candidate.Department);
     }
+
+    [Theory]
+    [InlineData("1910011490", "2010031496", 1, 3)]
+    [InlineData("1910011491", "2010031499", 2, 3)]
+    public void Graduation_projects_under_another_code_flag_credit_difference(
+        string planCode, string offeredCode, int catalogHours, int timetableHours)
+    {
+        var term = RealFiles.MainTerm();
+        var course = term.FindCourse(planCode)!;
+        var candidate = Assert.Single(term.SameNameOfferings(course));
+        Assert.Equal((offeredCode, catalogHours, timetableHours), (candidate.Code, course.CreditHours, candidate.CreditHours));
+
+        var check = new ScheduleValidator(new RegistrationPolicy())
+            .Check(term, new StudentRecord([]), [new(planCode, "1")]);
+        var r6 = check.Violations.Single(v => v.Rule.Code == "R6");
+        Assert.Contains($"{offeredCode} ({timetableHours} ساعات بدل {catalogHours})", r6.Message);
+    }
+
+    [Theory]
+    [InlineData("A-", Grade.AMinus)]
+    [InlineData("-A", Grade.AMinus)]
+    [InlineData("+B", Grade.BPlus)]
+    [InlineData("أ-", Grade.AMinus)]
+    [InlineData("أ+", Grade.A)]
+    [InlineData("A+", Grade.A)]
+    [InlineData("ب+", Grade.BPlus)]
+    [InlineData("ج", Grade.C)]
+    [InlineData("تدرس", Grade.InProgress)]
+    [InlineData("ناجح", Grade.Passed)]
+    [InlineData("/معفى $$", Grade.Passed)]
+    [InlineData("هـ/معفى $$", Grade.Passed)]
+    [InlineData("معفى***", Grade.Passed)]
+    public void GradeText_parses_english_arabic_and_ocr_grades(string raw, Grade expected) =>
+        Assert.Equal([expected], GradeText.Parse(raw));
+
+    [Fact]
+    public void GradeText_parses_retake_in_progress_and_rejects_unreadable()
+    {
+        Assert.Equal([Grade.F, Grade.InProgress], GradeText.Parse("تدرس/هـ"));
+        Assert.Empty(GradeText.Parse(""));
+        Assert.Empty(GradeText.Parse("???"));
+        Assert.Empty(GradeText.Parse("X+"));
+    }
 }

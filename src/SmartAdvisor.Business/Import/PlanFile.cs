@@ -180,30 +180,10 @@ public static partial class PlanFile
         var name = string.Join(' ', cell.Name.Where(n => n != "مك"));
         PlanLine Line(Grade? grade) => new(cell.Code, name, cell.Hours, grade, cell.Term, cell.Equivalent);
 
-        var grade = cell.Grade.Replace("ـ", "").Trim('*', '$', '/', ' ');
-        // "تدرس/هـ": failed before and studied again now. The F counts until the new grade comes.
-        return grade == "تدرس/ه" ? [Line(Grade.F), Line(Grade.InProgress)] : [Line(ToGrade(grade))];
+        // "تدرس/هـ" gives two attempts: the F counts until the new grade comes.
+        var grades = GradeText.Parse(cell.Grade);
+        return grades.Count == 0 ? [Line(null)] : grades.Select(g => Line(g));
     }
-
-    internal static Grade? ToGrade(string text) => text.ToUpperInvariant() switch
-    {
-        "A" or "A+" or "أ" or "أ+" => Grade.A,
-        "A-" or "أ-" => Grade.AMinus,
-        "B+" or "ب+" => Grade.BPlus,
-        "B" or "ب" => Grade.B,
-        "B-" or "ب-" => Grade.BMinus,
-        "C+" or "ج+" => Grade.CPlus,
-        "C" or "ج" => Grade.C,
-        "C-" or "ج-" => Grade.CMinus,
-        "D+" or "د+" => Grade.DPlus,
-        "D" or "د" => Grade.D,
-        "F" or "ه" => Grade.F,
-        "P" or "ناجح" or "معفى" or "ه/معفى" => Grade.Passed,
-        "W" or "منسحب" => Grade.Withdrawn,
-        "I" or "غير مكتمل" => Grade.Incomplete,
-        "تدرس" => Grade.InProgress,
-        _ => null,
-    };
 
     private static List<Row> RowsOf(Page page)
     {
