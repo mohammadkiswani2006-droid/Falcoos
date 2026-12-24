@@ -70,7 +70,7 @@ export function App() {
           <Route path="/advisor" element={only('advisor', <UnionAdvisorPage />)} />
           <Route path="/reviews" element={<CourseReviewsPage />} />
           <Route path="/schedule/:scheduleId" element={<DirectSchedulePage />} />
-          <Route path="/admin" element={<AdminDataPage />} />
+          <Route path="/admin" element={only('admin', <AdminDataPage />)} />
           <Route path="/qa" element={<GuideQaPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -198,7 +198,7 @@ export function HomePage() {
                   : 'Your Courses'}
             </h3>
             <Link
-              to={plan ? '/eligible' : '/admin'}
+              to={plan ? '/eligible' : '/plan'}
               className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0E3D68] hover:underline"
             >
               <span>{lang === 'ar' ? 'عرض الكل' : 'See all'}</span>
@@ -253,7 +253,7 @@ export function HomePage() {
           {exploreMore.map((course) => (
             <Link
               key={course.code}
-              to={plan ? '/eligible' : '/admin'}
+              to={plan ? '/eligible' : '/plan'}
               className="group overflow-hidden rounded-2xl bg-white border border-slate-200/70 shadow-[0_1px_3px_rgba(15,23,42,0.03)] hover:shadow-md hover:border-sky-300 transition"
             >
               <CourseCover name={course.name} code={course.code} height="h-24" />

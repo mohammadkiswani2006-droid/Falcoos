@@ -17,8 +17,7 @@ const FILE_NAMES: Record<FileKind, { ar: string; en: string }> = {
 };
 
 export function AdminDataPage() {
-  const { lang, me, dataset, uploadFile, useReceived: loadReceived } = useAppStore();
-  const canEdit = me?.role === 'admin';
+  const { lang, dataset, uploadFile, useReceived: loadReceived } = useAppStore();
 
   const [lastFeedback, setLastFeedback] = useState<{
     target: string;
@@ -57,8 +56,8 @@ export function AdminDataPage() {
             </span>
             <h2 className="mt-1 text-xl font-bold text-slate-900">
               {lang === 'ar'
-                ? canEdit ? 'رفع بيانات التسجيل (دليل المواد والجدول الدراسي)' : 'دليل المواد والجدول الدراسي'
-                : canEdit ? 'Upload Registration Data (Course Catalog & Timetable)' : 'Course Catalog & Timetable'}
+                ? 'رفع بيانات التسجيل (دليل المواد والجدول الدراسي)'
+                : 'Upload Registration Data (Course Catalog & Timetable)'}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               {lang === 'ar'
@@ -66,30 +65,28 @@ export function AdminDataPage() {
                 : 'Accepts any new CSV immediately with zero code changes, moves a file uploaded in the wrong place to the right one, and rejects anything else with a clear explanation.'}
             </p>
           </div>
-          {canEdit && (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-slate-500">{lang === 'ar' ? 'استخدم الملفات المستلمة:' : 'Use the received files:'}</span>
-              {(['main', 'report-sample'] as const).map((set) => (
-                <button
-                  key={set}
-                  onClick={() => {
-                    setLastFeedback(null);
-                    loadReceived(set);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  <span>{set === 'main' ? (lang === 'ar' ? 'الرئيسية' : 'Main') : 'report-sample'}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-slate-500">{lang === 'ar' ? 'استخدم الملفات المستلمة:' : 'Use the received files:'}</span>
+            {(['main', 'report-sample'] as const).map((set) => (
+              <button
+                key={set}
+                onClick={() => {
+                  setLastFeedback(null);
+                  loadReceived(set);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <RefreshCw className="h-4 w-4" />
+                <span>{set === 'main' ? (lang === 'ar' ? 'الرئيسية' : 'Main') : 'report-sample'}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Upload Cards */}
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           {/* Catalog upload */}
-          <label className={`group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 transition ${canEdit ? 'hover:border-sky-400 hover:bg-[#EAF5FD]/30 cursor-pointer' : ''}`}>
+          <label className="group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 transition hover:border-sky-400 hover:bg-[#EAF5FD]/30 cursor-pointer">
             <div>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-sm text-slate-900">
@@ -111,7 +108,6 @@ export function AdminDataPage() {
             </div>
             <input
               type="file"
-              disabled={!canEdit}
               accept=".csv,.md,.txt"
               className="hidden"
               onChange={(e) => {
@@ -123,7 +119,7 @@ export function AdminDataPage() {
           </label>
 
           {/* Timetable upload */}
-          <label className={`group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 transition ${canEdit ? 'hover:border-sky-400 hover:bg-[#EAF5FD]/30 cursor-pointer' : ''}`}>
+          <label className="group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 transition hover:border-sky-400 hover:bg-[#EAF5FD]/30 cursor-pointer">
             <div>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-sm text-slate-900">
@@ -145,7 +141,6 @@ export function AdminDataPage() {
             </div>
             <input
               type="file"
-              disabled={!canEdit}
               accept=".csv,.md,.txt"
               className="hidden"
               onChange={(e) => {
@@ -157,7 +152,7 @@ export function AdminDataPage() {
           </label>
 
           {/* Guide upload */}
-          <label className={`group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 transition ${canEdit ? 'hover:border-sky-400 hover:bg-[#EAF5FD]/30 cursor-pointer' : ''}`}>
+          <label className="group flex flex-col justify-between rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 transition hover:border-sky-400 hover:bg-[#EAF5FD]/30 cursor-pointer">
             <div>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-sm text-slate-900">
@@ -179,7 +174,6 @@ export function AdminDataPage() {
             </div>
             <input
               type="file"
-              disabled={!canEdit}
               accept=".csv,.md,.txt"
               className="hidden"
               onChange={(e) => {

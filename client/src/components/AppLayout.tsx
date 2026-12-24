@@ -44,12 +44,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
     { to: '/schedule', end: true, icon: CalendarDays, label: { ar: 'ابْنِ جدولي', en: 'Timetable' }, roles: ['student'] },
     { to: '/what-if', icon: GitBranch, label: { ar: 'ماذا لو؟', en: 'What If?' }, roles: ['student'] },
     { to: '/advisor', icon: UserCheck, label: { ar: 'طلبات المراجعة', en: 'Reviews' }, roles: ['advisor'], badge: pending ? String(pending) : undefined },
+    { to: '/admin', icon: Database, label: { ar: 'بيانات التسجيل', en: 'Term Data' }, roles: ['admin'] },
   ];
   const primaryNav = items.filter((i) => i.roles.includes(me.role));
   const secondaryNav: Omit<(typeof items)[number], 'roles'>[] = [
     { to: '/reviews', icon: Star, label: { ar: 'تقييم المواد', en: 'Course Reviews' } },
     { to: '/qa', icon: HelpCircle, label: { ar: 'اسأل الدليل', en: 'Help & Guide' } },
-    { to: '/admin', icon: Database, label: { ar: 'بيانات التسجيل', en: 'Term Data' } },
   ];
 
   const links = (list: typeof secondaryNav) =>
