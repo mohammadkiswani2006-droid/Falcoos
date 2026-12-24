@@ -3,6 +3,7 @@ using SmartAdvisor.Business.Matching;
 namespace SmartAdvisor.Business.Models;
 
 /// <param name="RequiredHours">Completed hours needed first, written as "90CH" in the catalog.</param>
+/// <param name="Notes">Optional catalog note, such as placement-exam alternatives.</param>
 public record Course(
     string Code,
     string Name,
@@ -10,7 +11,8 @@ public record Course(
     int Difficulty,
     IReadOnlyList<string> Prerequisites,
     IReadOnlyList<string> Corequisites,
-    int? RequiredHours = null);
+    int? RequiredHours = null,
+    string? Notes = null);
 
 public record Meeting(DayOfWeek Day, TimeOnly Start, TimeOnly End)
 {

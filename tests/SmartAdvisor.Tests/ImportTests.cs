@@ -97,4 +97,17 @@ public class ImportTests
         Assert.Equal(2, Assert.Single(file.Items).Meetings.Count);
         Assert.Empty(file.Issues);
     }
+
+    [Fact]
+    public void Catalog_notes_are_kept_and_placement_exam_note_is_shown_without_bypassing_R1()
+    {
+        var term = RealFiles.MainTerm();
+        var arabic = term.FindCourse("121601101")!;
+        Assert.Contains("امتحان المستوى", arabic.Notes);
+
+        var check = new SmartAdvisor.Business.Rules.ScheduleValidator(new SmartAdvisor.Business.Rules.RegistrationPolicy())
+            .Check(term, new SmartAdvisor.Business.Models.StudentRecord([]), [new("121601101", "1")]);
+        var r1 = check.Violations.Single(v => v.Rule.Code == "R1");
+        Assert.Contains("امتحان المستوى", r1.Message);
+    }
 }

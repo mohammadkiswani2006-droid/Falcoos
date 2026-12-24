@@ -46,13 +46,25 @@ public class ScheduleValidator(RegistrationPolicy policy)
         foreach (var prerequisite in course.Prerequisites.Where(p => !record.HasPassed(p)))
         {
             if (record.IsInProgress(prerequisite))
+            {
                 conditions.Add(new(RuleBook.R1,
                     $"المادة {course.Code} مسموحة بشرط النجاح في {prerequisite} التي تدرسها حالياً.", [course.Code, prerequisite]));
+            }
             else
+            {
+                var placementHint = MentionsPlacementExam(course.Notes)
+                    ? " (أو النجاح في امتحان المستوى حسب ملاحظات الكتالوج — يُؤكد من القبول والتسجيل)"
+                    : "";
                 violations.Add(new(RuleBook.R1,
-                    $"المادة {course.Code} تحتاج النجاح في المتطلب السابق {prerequisite}.", [course.Code, prerequisite]));
+                    $"المادة {course.Code} تحتاج النجاح في المتطلب السابق {prerequisite}{placementHint}.", [course.Code, prerequisite]));
+            }
         }
     }
+
+    private static bool MentionsPlacementExam(string? notes) =>
+        notes is not null
+        && (notes.Contains("امتحان المستوى", StringComparison.Ordinal)
+            || notes.Contains("placement exam", StringComparison.OrdinalIgnoreCase));
 
     private static void CheckCorequisites(
         List<Course> courses, List<string> codes, AcademicRecord record, List<RuleFinding> violations)
@@ -123,7 +135,7 @@ public class ScheduleValidator(RegistrationPolicy policy)
             var sameName = course is null ? [] : term.SameNameOfferings(course);
             string? problem =
                 course is null ? $"المادة {key.CourseCode} غير موجودة في الكتالوج."
-                : sameName.Count > 0 ? $"المادة {key.CourseCode} غير مطروحة برمزها، ولكن يوجد نفس الاسم برمز {string.Join(" أو ", sameName.Select(o => o.Code))}. لم يتم تأكيد أنها المادة نفسها، راجع دائرة القبول والتسجيل."
+                : sameName.Count > 0 ? $"المادة {key.CourseCode} غير مطروحة برمزها، ولكن يوجد نفس الاسم برمز {string.Join(" أو ", sameName.Select(o => FormatOffering(o, course)))}. لم يتم تأكيد أنها المادة نفسها، راجع دائرة القبول والتسجيل."
                 : !term.SectionsOf(key.CourseCode).Any() ? $"المادة {key.CourseCode} غير مطروحة هذا الفصل."
                 : term.FindSection(key) is null ? $"المادة {key.CourseCode} ليس لها شعبة {key.SectionNumber} في الجدول."
                 : null;
@@ -131,6 +143,11 @@ public class ScheduleValidator(RegistrationPolicy policy)
                 violations.Add(new(RuleBook.R6, problem, [key.CourseCode]));
         }
     }
+
+    private static string FormatOffering(SameNameOffering offering, Course course) =>
+        offering.CreditHours is { } hours && hours != course.CreditHours
+            ? $"{offering.Code} ({hours} ساعات بدل {course.CreditHours})"
+            : offering.Code;
 
     private static void CheckRepeats(List<Course> courses, AcademicRecord record, List<RuleFinding> violations)
     {
