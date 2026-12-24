@@ -9,8 +9,8 @@ public static class CourseText
     public static string CleanCode(string? text) =>
         string.Concat((text ?? "").Select(ToLatinDigit).Where(char.IsLetterOrDigit)).ToUpperInvariant();
 
-    /// <summary>"البرمجة الكينونية (1)" and "برمجة كينونيه ١" give the same key.</summary>
-    public static string NameKey(string? name)
+    /// <summary>One spelling for hamza, "ة", "ى" and digits, with marks and punctuation removed.</summary>
+    public static string Normalize(string? name)
     {
         var text = new StringBuilder();
         foreach (var c in (name ?? "").Select(ToLatinDigit))
@@ -25,9 +25,15 @@ public static class CourseText
                 _ => ' ',
             });
         }
-        return string.Join(' ', text.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(w => w.Length > 4 && w.StartsWith("ال") ? w[2..] : w));
+        return string.Join(' ', text.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
+
+    /// <summary>"البرمجة الكينونية (1)" and "برمجة كينونيه ١" give the same key.</summary>
+    public static string NameKey(string? name) => string.Join(' ', Normalize(name).Split(' ').Select(WithoutArticle));
+
+    public static string WithoutArticle(string word) => word.Length > 4 && word.StartsWith("ال") ? word[2..] : word;
+
+    public static string LatinDigits(string text) => string.Concat(text.Select(ToLatinDigit)).Replace('٫', '.');
 
     /// <summary>True when at least half of the words are shared.</summary>
     public static bool NamesAreSimilar(string a, string b)

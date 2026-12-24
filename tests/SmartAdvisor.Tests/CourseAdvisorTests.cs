@@ -1,6 +1,3 @@
-using System.Runtime.CompilerServices;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using SmartAdvisor.Business.Import;
 using SmartAdvisor.Business.Models;
 using SmartAdvisor.Business.Rules;
@@ -10,23 +7,11 @@ namespace SmartAdvisor.Tests;
 
 public class CourseAdvisorTests
 {
-    private record DemoStudent(string Id, string Dataset, StudentRecord Student);
-
     private static readonly CourseAdvisor Advisor = new(new ScheduleValidator(new RegistrationPolicy()));
-
-    private static (TermData Term, StudentRecord Student) Demo(string id)
-    {
-        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
-        var demo = JsonSerializer.Deserialize<List<DemoStudent>>(File.ReadAllText(DemoFile()), options)!.Single(d => d.Id == id);
-        return (demo.Dataset == "report" ? RealFiles.Report() : RealFiles.MainTerm(), demo.Student);
-    }
-
-    private static string DemoFile([CallerFilePath] string here = "") =>
-        Path.Combine(Path.GetDirectoryName(here)!, "../../src/SmartAdvisor.Api/wwwroot/demo-students.json");
 
     private static Dictionary<string, CourseAdvice> Advise(string id)
     {
-        var (term, student) = Demo(id);
+        var (term, student) = DemoStudents.Get(id);
         return Advisor.Advise(term, student).ToDictionary(a => a.Course.Code);
     }
 
@@ -37,7 +22,7 @@ public class CourseAdvisorTests
     [InlineData("report-sample", 2.83, 110)]
     public void Demo_students_match_their_plans(string id, double gpa, int hours)
     {
-        var record = new AcademicRecord(Demo(id).Student.Attempts);
+        var record = new AcademicRecord(DemoStudents.Get(id).Student.Attempts);
         Assert.Equal(((decimal)gpa, hours), (record.Gpa!.Value, record.CompletedHours));
     }
 
@@ -50,7 +35,7 @@ public class CourseAdvisorTests
     {
         var guide = GuideFile.Read(RealFiles.Bytes("guide/registration-guide.md"));
         var advice = Advise(id);
-        Assert.Equal(Demo(id).Term.Courses.Count(), advice.Count);
+        Assert.Equal(DemoStudents.Get(id).Term.Courses.Count(), advice.Count);
         Assert.All(advice.Values, a =>
         {
             Assert.NotEmpty(a.Reasons);
@@ -81,7 +66,7 @@ public class CourseAdvisorTests
     {
         Assert.Equal(["151002241"], Advise("s1001")["151002240"].TakeWith);
 
-        var (term, student) = Demo("s1001");
+        var (term, student) = DemoStudents.Get("s1001");
         var labPassed = student with { Attempts = [.. student.Attempts, new("151002241", 1, Grade.B)] };
         Assert.Empty(Advisor.Advise(term, labPassed).Single(a => a.Course.Code == "151002240").TakeWith);
     }
@@ -111,7 +96,7 @@ public class CourseAdvisorTests
     [Fact]
     public void Project_is_conditional_once_its_other_code_is_confirmed()
     {
-        var (term, student) = Demo("report-sample");
+        var (term, student) = DemoStudents.Get("report-sample");
         var project = Advisor.Advise(term.WithConfirmedOffering("7704041121", "7708880499"), student)
             .Single(a => a.Course.Code == "7704041121");
         Assert.Equal(CourseStatus.Conditional, project.Status);

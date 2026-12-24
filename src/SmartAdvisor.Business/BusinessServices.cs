@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using SmartAdvisor.Business.Rules;
+using SmartAdvisor.Business.Scheduling;
 using SmartAdvisor.Business.Services;
 using SmartAdvisor.Data;
 
@@ -14,6 +15,7 @@ public static class BusinessServices
             .AddSingleton<RegistrationPolicy>()
             .AddSingleton<ScheduleValidator>()
             .AddSingleton<CourseAdvisor>()
+            .AddSingleton<ScheduleBuilder>()
             .AddScoped<ITermService, TermService>();
 
     public static Task PrepareStorageAsync(this IServiceProvider services) => DataServices.CreateDatabaseAsync(services);

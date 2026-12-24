@@ -3,8 +3,14 @@ using SmartAdvisor.Business.Models;
 namespace SmartAdvisor.Business.Matching;
 
 /// <summary>One line as it was read from a study plan, before anything is trusted.</summary>
+/// <param name="Name">Empty when the plan was a picture, because Arabic names are not read from it.</param>
+/// <param name="Grade">Null when a grade is printed but cannot be read: the student is asked, never guessed.</param>
 /// <param name="EquivalentCode">The code printed after "مك", when the university made two codes equivalent.</param>
-public record PlanLine(string Code, string Name, int CreditHours, Grade Grade, string Term, string? EquivalentCode = null);
+public record PlanLine(string Code, string Name, int CreditHours, Grade? Grade, string Term, string? EquivalentCode = null)
+{
+    /// <summary>Stands for hours that could not be read from a picture.</summary>
+    public const int UnreadHours = -1;
+}
 
 public record QuestionOption(string Value, string Label);
 
@@ -47,7 +53,28 @@ public static class PlanMatcher
         var kept = new List<Entry>();
         for (var i = 0; i < lines.Count; i++)
         {
-            var entry = Entry.From(i, lines[i], term);
+            var line = lines[i];
+            if (line.Grade is null)
+            {
+                var grade = Ask(new($"grade-{i}", $"علامة {line.Name} {line.Code} في {line.Term} غير واضحة. ما هي؟", GradeOptions));
+                if (grade is null) continue;
+                line = line with { Grade = Enum.Parse<Grade>(grade) };
+            }
+
+            if (line.CreditHours == PlanLine.UnreadHours || line.Name == "")
+            {
+                // Without a name, different hours are the sign of a code that was misread as another real one.
+                var course = term.FindCourse(CourseText.CleanCode(line.Code));
+                if (line.CreditHours == PlanLine.UnreadHours || course is not null && course.CreditHours != line.CreditHours)
+                {
+                    var hours = Ask(new($"hours-{i}", $"ساعات المادة {course?.Name} {line.Code} غير واضحة. كم ساعة مكتوب في خطتك؟",
+                        Enumerable.Range(0, 7).Select(h => new QuestionOption($"{h}", $"{h}")).ToList()));
+                    if (hours is null) continue;
+                    line = line with { CreditHours = int.Parse(hours) };
+                }
+            }
+
+            var entry = Entry.From(i, line, term);
             var twin = kept.FindIndex(k => k.IsSameStudyAs(entry));
             if (twin < 0)
             {
@@ -75,11 +102,21 @@ public static class PlanMatcher
             // The equivalence was printed by the university, so the other name is expected to differ.
             var question = entry.PrintedCode != entry.Code ? null : QuestionAbout(entry, term);
             var code = question is null ? entry.Code : Ask(question);
-            if (code is not null) attempts.Add(new(code, entry.Line.CreditHours, entry.Line.Grade));
+            if (code is not null) attempts.Add(new(code, entry.Line.CreditHours, entry.Line.Grade!.Value));
         }
 
         return new(questions.Count == 0 ? attempts : [], questions, notes);
     }
+
+    private static readonly QuestionOption[] GradeOptions = Enum.GetValues<Grade>().Reverse()
+        .Select(g => new QuestionOption($"{g}", g switch
+        {
+            Grade.Passed => "ناجح أو معفى",
+            Grade.InProgress => "أدرسها الآن",
+            Grade.Withdrawn => "منسحب",
+            Grade.Incomplete => "غير مكتمل",
+            _ => $"{g}".Replace("Plus", "+").Replace("Minus", "-"),
+        })).ToArray();
 
     private static QuestionOption Option(Entry e) =>
         new($"{e.Index}", $"{e.PrintedCode}: علامة {e.Line.Grade}، {e.Line.CreditHours} ساعات");

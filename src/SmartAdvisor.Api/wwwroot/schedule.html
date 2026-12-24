@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ابنِ جدولي</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1000px;padding:20px 16px 40px;font:16px/1.6 "Segoe UI",Tahoma,sans-serif;color:#101418;background:#fff}
+h1{font-size:28px;margin:0}h2{font-size:21px;margin:0 0 6px}p{margin:4px 0 14px}
+button,select,input{font:inherit;min-height:44px;padding:6px 12px;border:1px solid #101418;background:#fff;color:inherit;border-radius:6px}
+button{cursor:pointer}input{max-width:100%}#view{margin-top:12px}form button{background:#ffd84a;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+section{margin-bottom:28px}textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid #101418;border-radius:6px;margin-bottom:8px;display:block}
+table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:4px 8px;border-bottom:1px solid #c9ced1}td:nth-child(2),td:nth-child(4){white-space:nowrap}.scroll{overflow-x:auto}label span{display:block;margin-bottom:6px}select{max-width:100%}
+.box{padding:12px 16px;border-radius:8px;margin-bottom:12px;background:#eef0f1}.warn{background:#fff1b8}.bad{background:#fbdcd8}
+.option{border:1px solid #101418;border-radius:8px;padding:16px;margin-bottom:20px}
+.week{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin:12px 0}
+.day b{display:block;margin-bottom:4px}.slot{background:#d9f2de;border-radius:6px;padding:6px 8px;margin-bottom:6px;font-size:14px;line-height:1.45}.none{color:#4b565e;font-size:14px}
+ul{margin:6px 0;padding-inline-start:20px}small{color:#3d474e}summary{cursor:pointer;padding:6px 0}
+blockquote{margin:4px 0 8px;padding-inline-start:12px;border-inline-start:2px solid #101418;font-size:15px}
+@media(max-width:700px){.week{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>ابنِ جدولي</h1>
+<p>ارفع خطتك، أكد علاماتك، واكتب شو بدك. <a href="./">رجوع</a></p>
+<section>
+  <h2>1. خطتك الدراسية</h2>
+  <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" aria-label="ملف الخطة">
+  <p><small>PDF أو صورة PNG أو JPG. القراءة على هاد الجهاز. اسمك ورقمك الجامعي ما بينحفظوا ولا بينعرضوا، والملف ما بينحفظ.</small></p>
+  <div id="plan" aria-live="polite"></div>
+</section>
+<section id="askBox" hidden>
+  <h2>2. شو بدك هالفصل؟</h2>
+  <form id="ask">
+    <textarea id="text" rows="3" maxlength="1000" aria-label="طلبك" placeholder="مثلاً: بدي أسجل 15 ساعة هالفصل، وما بدي محاضرات الساعة 8، والخميس فاضي إذا بتقدر"></textarea>
+    <button>ابنِ جدولي</button>
+  </form>
+  <div id="view" aria-live="polite"></div>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, parent, cls) => { const e = document.createElement(tag); e.textContent = text ?? ''; if (cls) e.className = cls; parent?.append(e); return e; };
+const days = { Sunday: 'الأحد', Monday: 'الاثنين', Tuesday: 'الثلاثاء', Wednesday: 'الأربعاء', Thursday: 'الخميس' }, extra = { Friday: 'الجمعة', Saturday: 'السبت' };
+const time = t => t.slice(0, 5);
+const grades = { A: 'A', AMinus: 'A-', BPlus: 'B+', B: 'B', BMinus: 'B-', CPlus: 'C+', C: 'C', CMinus: 'C-', DPlus: 'D+', D: 'D', F: 'F', Passed: 'ناجح أو معفى', InProgress: 'أدرسها الآن', Withdrawn: 'منسحب', Incomplete: 'غير مكتمل' };
+let dataset, names, plan, answers, student, latest = 0;
+const post = async (url, body) => {
+  const r = await fetch('/api/playground/' + url, body instanceof File ? { method: 'POST', body }
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('السيرفر ما رد صح (' + r.status + ').');
+  return r.json();
+};
+
+function quotes(numbers, guide, parent) {
+  if (!numbers.length) return;
+  const d = el('details', '', parent); el('summary', 'شو بيحكي الدليل؟', d);
+  for (const n of numbers) { el('small', `المادة ${n}: ${guide[n].title}، صفحة ${guide[n].page}`, d); el('blockquote', guide[n].sentences.join(' '), d); }
+}
+
+function drawOption(option, i, guide, view) {
+  const box = el('div', '', view, 'option');
+  el('h2', `الجدول ${i + 1}: ${option.totalHours} ساعة`, box);
+  for (const w of option.wishes)
+    el('div', `${w.isMet ? '✓' : '✗'} ${w.text} (${w.isCondition ? 'شرط' : 'تفضيل'})${w.reason ? ': ' + w.reason : ''}`, box, w.isMet ? '' : 'box warn');
+  for (const c of option.conditions) el('div', 'انتبه: ' + c.message, box, 'box warn');
+  const meetings = option.courses.flatMap(c => c.section.meetings.map(m => ({ ...m, c })));
+  const shown = { ...days, ...Object.fromEntries(Object.entries(extra).filter(([d]) => meetings.some(m => m.day === d))) };
+  const week = el('div', '', box, 'week'); week.style.setProperty('--n', Object.keys(shown).length);
+  for (const [day, name] of Object.entries(shown)) {
+    const col = el('div', '', week, 'day'); el('b', name, col);
+    const today = meetings.filter(m => m.day === day).sort((a, b) => a.start.localeCompare(b.start));
+    for (const m of today) { const s = el('div', `${time(m.start)} إلى ${time(m.end)}`, col, 'slot'); el('div', m.c.course.name, s); }
+    if (!today.length) el('div', 'فاضي', col, 'none');
+  }
+  const details = el('details', '', box); el('summary', 'ليش هاي المواد؟', details);
+  const list = el('ul', '', details);
+  for (const c of option.courses) {
+    const li = el('li', '', list);
+    el('b', `${c.course.name} (${c.course.code}) شعبة ${c.section.number}`, li);
+    el('small', ` · ${c.course.creditHours} ساعات · صعوبة ${c.course.difficulty}${c.section.meetings.length ? '' : ' · بدون وقت محدد'}`, li);
+    for (const r of c.reasons) el('div', `${r.message} (المصدر: ${r.source})`, li);
+  }
+  quotes([...new Set(option.courses.flatMap(c => c.reasons.flatMap(r => r.guideArticles)))], guide, details);
+}
+
+function clearStudent() { student = null; latest++; $('askBox').hidden = true; $('view').replaceChildren(); }
+
+async function review(confirmed) {
+  const turn = ++latest, r = await post('review-plan', { dataset, plan, answers });
+  if (turn !== latest) return;
+  const view = document.createDocumentFragment();
+  for (const q of r.questions) {
+    const label = el('label', '', el('div', '', view, 'box warn')); el('span', q.message, label);
+    const select = el('select', '', label);
+    el('option', 'اختر الجواب', select).value = '';
+    for (const o of q.options) el('option', o.label, select).value = o.value;
+    select.onchange = () => { if (select.value) { answers[q.id] = select.value; run(() => review(false), $('plan')); } };
+  }
+  if (r.gpa !== null) el('div', `المعدل ${r.gpa} · الساعات المقطوعة ${r.completedHours}`, view, 'box');
+  for (const n of r.notes) el('div', n, view, 'box');
+  const details = el('details', '', view); details.open = !confirmed;
+  el('summary', `العلامات اللي قرأناها (${plan.lines.length})`, details);
+  if (plan.lines.some(l => !l.name)) el('div', 'قرأنا صورة، فأسماء المواد هون من الكتالوج حسب الرمز. قارن كل سطر بخطتك.', details, 'box warn');
+  const table = el('table', '', el('div', '', details, 'scroll')), head = el('tr', '', el('thead', '', table)), body = el('tbody', '', table);
+  for (const h of ['المادة', 'الرمز', 'الساعات', 'الفصل', 'العلامة']) el('th', h, head).scope = 'col';
+  for (const line of plan.lines) {
+    const name = line.name || names[line.code] || 'غير موجودة بالكتالوج';
+    const tr = el('tr', '', body);
+    for (const v of [name, line.code, line.creditHours < 0 ? '؟' : line.creditHours, line.term]) el('td', v, tr);
+    const select = el('select', '', el('td', '', tr)); select.setAttribute('aria-label', 'علامة ' + name);
+    if (!line.grade) el('option', 'غير واضحة', select).value = '';
+    for (const [value, text] of Object.entries(grades)) el('option', '\u200E' + text + '\u200E', select).value = value;
+    select.value = line.grade ?? '';
+    select.onchange = () => { line.grade = select.value || null; delete answers.totals; clearStudent(); run(() => review(false), $('plan')); };
+  }
+  if (r.student && !confirmed) {
+    const b = el('button', 'العلامات صحيحة، كمّل', view);
+    b.onclick = () => { student = r.student; $('askBox').hidden = false; run(() => review(true), $('plan')); $('text').focus(); };
+  }
+  $('plan').replaceChildren(view);
+}
+
+async function ask() {
+  if (!student) return;
+  const turn = ++latest, view = document.createDocumentFragment();
+  $('view').textContent = 'عم نبني الجداول...';
+  const data = await post('ask', { dataset, student, text: $('text').value }), guide = Object.fromEntries(data.guide.map(a => [a.number, a]));
+  if (turn !== latest) return;
+  if (data.items.length) {
+    const box = el('div', '', view, 'box'); el('b', 'هيك فهمت طلبك:', box);
+    const list = el('ul', '', box);
+    for (const i of data.items) el('li', `${i.text} (${i.isCondition ? 'شرط' : 'تفضيل'})`, list);
+  }
+  if (data.notUnderstood.length) {
+    const box = el('div', '', view, 'box bad'); el('b', data.result ? 'ما فهمت هاد الجزء، وما أخذته بالحسبان:' : 'ما فهمت طلبك. جرب تكتب عدد الساعات، أو الأوقات، أو المواد اللي بدك ياها:', box);
+    const list = el('ul', '', box);
+    for (const n of data.notUnderstood) el('li', n, list);
+  }
+  if (data.result) {
+    if (!data.result.options.length) el('h2', 'ما في جدول مناسب', view);
+    for (const n of data.result.notes) { const b = el('div', `${n.message} (المصدر: ${n.source})`, view, 'box'); quotes(n.guideArticles, guide, b); }
+    data.result.options.forEach((o, i) => drawOption(o, i, guide, view));
+  }
+  $('view').replaceChildren(view);
+}
+
+const run = (work, place) => work().catch(e => place.replaceChildren(el('div', e.message, null, 'box bad')));
+
+$('file').onchange = () => run(async () => {
+  clearStudent(); $('plan').replaceChildren();
+  const file = $('file').files[0]; if (!file) return;
+  $('plan').textContent = 'عم نقرأ الخطة...';
+  const turn = latest, r = await post('read-plan', file);
+  if (turn !== latest) return;
+  if (r.error) throw new Error(r.error);
+  ({ plan, dataset, names } = r); answers = {};
+  await review(false);
+}, $('plan'));
+$('ask').onsubmit = e => { e.preventDefault(); run(ask, $('view')); };
+</script>
+</body>
+</html>
