@@ -102,6 +102,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
     logout: async () => {
       await api.post('/logout').catch(() => null);
+      history.replaceState(null, '', '/'); // the next user starts on their own first page
       set({ ...nobody, status: 'signed-out' });
     },
 

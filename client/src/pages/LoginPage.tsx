@@ -28,6 +28,9 @@ export function LoginPage() {
             {ar ? 'EN' : 'عربي'}
           </button>
         </div>
+        <p className="mt-1 text-xs text-slate-600">
+          {ar ? 'دخول الطلاب ومسؤول التسجيل ومرشد الاتحاد' : 'For students, the registration admin and the union advisor'}
+        </p>
         <label className="mt-5 block text-xs font-semibold text-slate-700">
           {ar ? 'اسم المستخدم' : 'User name'}
           <input value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" required autoFocus dir="ltr" className={field} />
