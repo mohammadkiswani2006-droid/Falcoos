@@ -11,8 +11,10 @@ import {
   Home,
   LogOut,
   Menu,
+  Moon,
   ShieldCheck,
   Star,
+  Sun,
   Trash2,
   UserCheck,
   X,
@@ -25,7 +27,7 @@ import type { Role } from '../lib/types';
 import { useAppStore } from '../store/useAppStore';
 
 export function AppLayout({ children }: { children: ReactNode }) {
-  const { lang, setLang, me, dataset, plan, schedules, notice, clearNotice, logout, deletePlan } = useAppStore();
+  const { lang, setLang, theme, toggleTheme, me, dataset, plan, schedules, notice, clearNotice, logout, deletePlan } = useAppStore();
 
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -198,8 +200,30 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </NavLink>
           </div>
 
-          {/* Right/End Toolbar (Dataset toggle, Lang, Bell/Privacy, Advisor, Avatar/Session) */}
+          {/* Right/End Toolbar (Theme, Lang, Session) */}
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* Dark / Light Mode Toggle */}
+            <button
+              onClick={toggleTheme}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-[#F1F7FB] transition cursor-pointer"
+              title={
+                theme === 'dark'
+                  ? lang === 'ar'
+                    ? 'التبديل للوضع الفاتح'
+                    : 'Switch to light mode'
+                  : lang === 'ar'
+                    ? 'التبديل للوضع الداكن'
+                    : 'Switch to dark mode'
+              }
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4 text-amber-400" />
+              ) : (
+                <Moon className="h-4 w-4 text-[#0E3D68]" />
+              )}
+            </button>
+
             {/* Language Toggle */}
             <button
               onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
