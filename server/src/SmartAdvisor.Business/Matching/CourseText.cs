@@ -13,7 +13,7 @@ public static class CourseText
     public static string Normalize(string? name)
     {
         var text = new StringBuilder();
-        foreach (var c in (name ?? "").Select(ToLatinDigit))
+        foreach (var c in ArabicLetters(name ?? "").Select(ToLatinDigit))
         {
             if (c is >= '\u064B' and <= '\u0652' or '\u0640') continue; // vowel marks and stretching
             text.Append(c switch
@@ -27,6 +27,9 @@ public static class CourseText
         }
         return string.Join(' ', text.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
+
+    /// <summary>Some PDF fonts give the Persian shapes of these two letters. They look the same but never match.</summary>
+    public static string ArabicLetters(string text) => text.Replace('\u06A9', 'ك').Replace('\u06CC', 'ي');
 
     /// <summary>"البرمجة الكينونية (1)" and "برمجة كينونيه ١" give the same key.</summary>
     public static string NameKey(string? name) => string.Join(' ', Normalize(name).Split(' ').Select(WithoutArticle));

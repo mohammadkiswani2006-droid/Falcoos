@@ -14,6 +14,7 @@ public class MatchingTests
     [InlineData("البرمجة الكينونية (1)", "برمجة كينونيه ١")]
     [InlineData("الإنذار", "الانذار")]
     [InlineData("مادة", "ماده")]
+    [InlineData("تراكيب", "ترا\u06A9\u06CCب")] // Persian letter shapes from some PDF fonts
     public void Names_match_however_they_are_written(string a, string b) =>
         Assert.Equal(CourseText.NameKey(a), CourseText.NameKey(b));
 
@@ -114,6 +115,33 @@ public class MatchingTests
 
         var answered = PlanMatcher.Match(lines, RealFiles.MainTerm(), new Dictionary<string, string> { [question.Id] = "1910011250" });
         Assert.Equal(["1910011250", "1910011100"], answered.Attempts.Select(a => a.CourseCode));
+    }
+
+    [Fact]
+    public void Letter_in_a_code_is_named_in_the_question()
+    {
+        var question = Assert.Single(PlanMatcher.Match([Line("191OO1125O", "تراكيب البيانات")], RealFiles.MainTerm()).Questions);
+        Assert.Contains("حرف (O) مكان رقم", question.Message);
+    }
+
+    [Fact]
+    public void One_course_under_two_codes_in_one_term_counts_once_with_the_grade_the_student_chooses()
+    {
+        PlanLine[] lines =
+        [
+            new("1910011250", "تراكيب البيانات", 3, Grade.B, "2024-1"),
+            new("1910011777", "تراكيب البيانات", 3, Grade.AMinus, "2024-1"),
+        ];
+        var answers = new Dictionary<string, string>();
+        var code = Assert.Single(PlanMatcher.Match(lines, RealFiles.MainTerm(), answers).Questions);
+        answers[code.Id] = "1910011250";
+
+        var which = Assert.Single(PlanMatcher.Match(lines, RealFiles.MainTerm(), answers).Questions);
+        Assert.Contains("A-", which.Options[1].Label);
+        answers[which.Id] = "1";
+
+        var match = PlanMatcher.Match(lines, RealFiles.MainTerm(), answers);
+        Assert.Equal(new CourseAttempt("1910011250", 3, Grade.AMinus), Assert.Single(match.Attempts));
     }
 
     [Fact]

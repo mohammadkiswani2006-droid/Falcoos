@@ -96,30 +96,53 @@ public static class PlanMatcher
             notes.Add($"{first.PrintedCode} و{entry.PrintedCode} نفس المادة (معادلة)، فتحسب مرة واحدة.");
         }
 
-        var attempts = new List<CourseAttempt>();
+        var found = new List<(string Code, Entry Entry)>();
         foreach (var entry in kept)
         {
             // The equivalence was printed by the university, so the other name is expected to differ.
             var question = entry.PrintedCode != entry.Code ? null : QuestionAbout(entry, term);
             var code = question is null ? entry.Code : Ask(question);
-            if (code is not null) attempts.Add(new(code, entry.Line.CreditHours, entry.Line.Grade!.Value));
+            if (code is null) continue;
+
+            // Two codes for one course in one term is not a repeat: only one of the two lines is right.
+            var twin = found.FindIndex(f => f.Code == code && f.Entry.PrintedCode != entry.PrintedCode
+                && CourseText.NameKey(f.Entry.Line.Term) == CourseText.NameKey(entry.Line.Term));
+            if (twin < 0)
+            {
+                found.Add((code, entry));
+                continue;
+            }
+
+            var first = found[twin].Entry;
+            var name = term.FindCourse(code)?.Name ?? entry.Line.Name;
+            if (first.Line.Grade != entry.Line.Grade || first.Line.CreditHours != entry.Line.CreditHours)
+            {
+                var answer = Ask(new($"pair-{first.Index}-{entry.Index}",
+                    $"المادة \"{name}\" مكتوبة برمزين في نفس الفصل، وبعلامة أو ساعات مختلفة. أي سطر هو الصحيح؟",
+                    [Option(first), Option(entry)]));
+                if (answer == $"{entry.Index}") found[twin] = (code, entry);
+            }
+            notes.Add($"{first.PrintedCode} و{entry.PrintedCode} نفس المادة ({name})، فتحسب مرة واحدة.");
         }
 
+        var attempts = found.Select(f => new CourseAttempt(f.Code, f.Entry.Line.CreditHours, f.Entry.Line.Grade!.Value)).ToList();
         return new(questions.Count == 0 ? attempts : [], questions, notes);
     }
 
     private static readonly QuestionOption[] GradeOptions = Enum.GetValues<Grade>().Reverse()
-        .Select(g => new QuestionOption($"{g}", g switch
-        {
-            Grade.Passed => "ناجح أو معفى",
-            Grade.InProgress => "أدرسها الآن",
-            Grade.Withdrawn => "منسحب",
-            Grade.Incomplete => "غير مكتمل",
-            _ => $"{g}".Replace("Plus", "+").Replace("Minus", "-"),
-        })).ToArray();
+        .Select(g => new QuestionOption($"{g}", GradeLabel(g))).ToArray();
+
+    private static string GradeLabel(Grade? grade) => grade switch
+    {
+        Grade.Passed => "ناجح أو معفى",
+        Grade.InProgress => "أدرسها الآن",
+        Grade.Withdrawn => "منسحب",
+        Grade.Incomplete => "غير مكتمل",
+        _ => $"{grade}".Replace("Plus", "+").Replace("Minus", "-"),
+    };
 
     private static QuestionOption Option(Entry e) =>
-        new($"{e.Index}", $"{e.PrintedCode}: علامة {e.Line.Grade}، {e.Line.CreditHours} ساعات");
+        new($"{e.Index}", $"{e.PrintedCode}: علامة {GradeLabel(e.Line.Grade)}، {e.Line.CreditHours} ساعات");
 
     private static PlanQuestion? QuestionAbout(Entry entry, TermData term)
     {
@@ -145,10 +168,15 @@ public static class PlanMatcher
             .Distinct().Take(MaxSuggestions)
             .Select(c => new QuestionOption(c.Code, $"{c.Name} ({c.Code})")).ToList();
 
+        // A letter standing where every close catalog code has a digit is the usual mistake: O for 0, e for 9.
+        var letters = string.Join("، ", code.Where(char.IsLetter).Distinct());
+        var hasLetterForDigit = letters != "" && suggestions.Count > 0 && suggestions.All(s => s.Value.All(char.IsDigit));
+        var printed = name == "" ? code : $"{code} (\"{name}\")";
         var message =
             exact is not null ? $"الرمز {code} في الكتالوج هو \"{exact.Name}\"، ولكن المكتوب في خطتك \"{name}\". أي مادة هي؟"
-            : suggestions.Count > 0 ? $"الرمز {code} (\"{name}\") غير موجود في الكتالوج. هل تقصد إحدى هذه المواد؟"
-            : $"المادة {code} (\"{name}\") غير موجودة في الكتالوج. هل هي مكتوبة هكذا في خطتك؟";
+            : hasLetterForDigit ? $"الرمز {printed} فيه حرف ({letters}) مكان رقم. أي مادة تقصد؟"
+            : suggestions.Count > 0 ? $"الرمز {printed} غير موجود في الكتالوج. هل تقصد إحدى هذه المواد؟"
+            : $"المادة {printed} غير موجودة في الكتالوج. هل هي مكتوبة هكذا في خطتك؟";
         if (exact is null)
             suggestions.Add(new(code, "مادة من خارج الكتالوج، احسبها كما هي"));
 

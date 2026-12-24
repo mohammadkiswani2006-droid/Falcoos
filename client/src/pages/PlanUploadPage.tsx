@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   FileImage,
   FileText,
-  HelpCircle,
   Loader2,
   Plus,
   ShieldCheck,
@@ -15,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { pick } from '../lib/i18n';
+import { PlanCheck } from '../components/PlanCheck';
 import { GRADES, type Grade } from '../lib/types';
 import { useAppStore } from '../store/useAppStore';
 
@@ -25,7 +24,7 @@ const gradeLabel = (g: Grade, lang: 'ar' | 'en') =>
   g === 'IP' ? (lang === 'ar' ? 'تدرس (IP)' : 'In progress (IP)') : g === 'P' ? (lang === 'ar' ? 'ناجح / معفى (P)' : 'Passed / exempt (P)') : g;
 
 export function PlanUploadPage() {
-  const { lang, dataset, plan, uploadPlan, answerQuestion, changeGrade, removeLine, addLine, confirmPlan } = useAppStore();
+  const { lang, dataset, plan, uploadPlan, changeGrade, removeLine, addLine } = useAppStore();
 
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -50,9 +49,7 @@ export function PlanUploadPage() {
 
   const samples = dataset.meta.catalogFile.startsWith('report-sample') ? ['plan-report.pdf'] : MAIN_SAMPLES;
   const entries = plan?.entries ?? [];
-  const questions = plan?.questions ?? [];
   const record = plan?.record;
-  const unansweredCount = questions.length;
 
   const catalogByCode = new Map(dataset.catalog.map((c) => [c.code, c]));
   // Detect repeated courses so the UI highlights Article 12 behavior clearly
@@ -143,6 +140,8 @@ export function PlanUploadPage() {
       {/* Review, Questions, Comparison & Confirmation */}
       {plan && record && (
         <div className="space-y-5">
+          <PlanCheck />
+
           {/* Privacy + Printed vs Calculated Summary */}
           <div className="grid gap-4 md:grid-cols-3">
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
@@ -210,46 +209,6 @@ export function PlanUploadPage() {
             </div>
           </div>
 
-          {/* Ambiguity Questions Panel */}
-          {questions.length > 0 && (
-            <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-bold text-base text-amber-950">
-                  <HelpCircle className="h-5 w-5 text-amber-600" />
-                  <span>
-                    {lang === 'ar'
-                      ? `أسئلة قبل اعتماد الخطة: باقي ${questions.length}`
-                      : `Questions before confirmation: ${questions.length} left`}
-                  </span>
-                </div>
-              </div>
-              <p className="mt-1 text-xs text-amber-900">
-                {lang === 'ar'
-                  ? 'النظام لا يخمّن أبداً: أجب عن النقاط غير الواضحة أدناه ليتم تفعيل زر تأكيد الخطة.'
-                  : 'The system never guesses: please answer each item below to unlock plan confirmation.'}
-              </p>
-
-              <div className="mt-3 space-y-3">
-                {questions.map((q) => (
-                  <div key={q.id} className="rounded-xl border border-amber-300 bg-white p-3.5 text-xs shadow-2xs">
-                    <div className="font-semibold text-slate-900">{pick(q.message, lang)}</div>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {q.options.map((opt) => (
-                        <button
-                          key={opt.value}
-                          onClick={() => answerQuestion(q.id, opt.value)}
-                          className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-800 transition hover:border-sky-300 hover:bg-[#EAF5FD] cursor-pointer"
-                        >
-                          {pick(opt.label, lang)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           {plan.notes.length > 0 && (
             <ul className="rounded-2xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-700 space-y-1">
               {plan.notes.map((n, i) => (
@@ -274,7 +233,7 @@ export function PlanUploadPage() {
                 </p>
               </div>
 
-              {/* Confirm button */}
+              {/* Next steps, once the plan is confirmed */}
               <div className="flex items-center gap-2">
                 {plan.confirmed ? (
                   <>
@@ -296,28 +255,7 @@ export function PlanUploadPage() {
                       <span>{lang === 'ar' ? 'ابْنِ جدولي مباشرة' : 'Build Schedule'}</span>
                     </button>
                   </>
-                ) : (
-                  <button
-                    disabled={unansweredCount > 0 || entries.length === 0}
-                    onClick={confirmPlan}
-                    className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-bold transition ${
-                      unansweredCount > 0 || entries.length === 0
-                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                        : 'bg-[#0E3D68] text-white hover:bg-[#0A2E50] shadow-xs cursor-pointer'
-                    }`}
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>
-                      {unansweredCount > 0
-                        ? lang === 'ar'
-                          ? `أجب عن ${unansweredCount} سؤال لتأكيد الخطة`
-                          : `Answer ${unansweredCount} question(s) to confirm`
-                        : lang === 'ar'
-                          ? 'تأكيد الخطة الدراسية واعتمادها'
-                          : 'Confirm Study Plan'}
-                    </span>
-                  </button>
-                )}
+                ) : null}
               </div>
             </div>
 

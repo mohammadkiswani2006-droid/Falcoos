@@ -1,8 +1,8 @@
 // Extra Journey 1: "What if? What happens to my plan if I fail or postpone 'Databases'?"
-import { AlertTriangle, ArrowRight, GitBranch, Lock } from 'lucide-react';
+import { AlertTriangle, ArrowRight, GitBranch } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { CitationCard } from '../components/CitationCard';
+import { PlanGate } from '../components/PlanCheck';
 import { pick } from '../lib/i18n';
 import { useApi } from '../lib/api';
 import type { Grade, WhatIfAction, WhatIfResult } from '../lib/types';
@@ -29,25 +29,7 @@ export function WhatIfPage() {
 
   if (!dataset) return null;
 
-  if (!plan?.confirmed) {
-    return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
-        <Lock className="mx-auto h-10 w-10 text-sky-600" />
-        <h2 className="mt-3 text-lg font-bold text-slate-900">
-          {lang === 'ar'
-            ? 'أكّد خطتك الدراسية أولاً لتجربة محاكاة «ماذا لو؟»'
-            : 'Confirm your study plan first to simulate "What If?" scenarios'}
-        </h2>
-        <Link
-          to="/plan"
-          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0E3D68] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0A2E50]"
-        >
-          <span>{lang === 'ar' ? 'رفع الخطة الدراسية' : 'Upload Study Plan'}</span>
-          <ArrowRight className="h-4 w-4 rtl:rotate-180" />
-        </Link>
-      </div>
-    );
-  }
+  if (!plan?.confirmed) return <PlanGate />;
 
   return (
     <div className="space-y-6">

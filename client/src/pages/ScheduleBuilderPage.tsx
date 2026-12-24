@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
-  Lock,
   Send,
   ShieldAlert,
   Sparkles,
@@ -16,6 +15,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CitationCard } from '../components/CitationCard';
 import { Loading } from '../components/Loading';
+import { PlanGate } from '../components/PlanCheck';
 import { TimetableGrid } from '../components/TimetableGrid';
 import { useApi } from '../lib/api';
 import { pick } from '../lib/i18n';
@@ -34,24 +34,7 @@ export function ScheduleBuilderPage() {
   );
   const record = plan?.confirmed ? plan.record : null;
 
-  if (!record) {
-    return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
-        <Lock className="mx-auto h-10 w-10 text-sky-600" />
-        <h2 className="mt-3 text-lg font-bold text-slate-900">
-          {lang === 'ar'
-            ? 'يرجى رفع وتأكيد الخطة الدراسية في الخطوة (2) قبل بناء الجدول'
-            : 'Please upload and confirm your study plan in Step 2 before building a schedule'}
-        </h2>
-        <Link
-          to="/plan"
-          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0E3D68] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0A2E50]"
-        >
-          {lang === 'ar' ? 'رفع الخطة الدراسية' : 'Upload Study Plan'}
-        </Link>
-      </div>
-    );
-  }
+  if (!record) return <PlanGate />;
 
   function runPrompt(text: string) {
     const q = text.trim();

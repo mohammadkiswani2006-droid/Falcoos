@@ -1,13 +1,14 @@
 // Core Journey 3: "What can I take?"
 // Shows allowed, conditional (prerequisite in progress), and not-allowed courses this term,
 // where EVERY course has an explicit reason and a word-for-word source citation from registration-guide.md.
-import { AlertCircle, ArrowRight, CheckCircle2, Clock, Lock, XCircle } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Clock, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CitationCard } from '../components/CitationCard';
 import { CourseCover } from '../components/CourseCover';
 import { Loading } from '../components/Loading';
 import { ReviewList } from '../components/ReviewList';
+import { PlanGate } from '../components/PlanCheck';
 import { pick } from '../lib/i18n';
 import { useApi } from '../lib/api';
 import type { Eligibility, EligibilityStatus } from '../lib/types';
@@ -19,30 +20,7 @@ export function EligibilityPage() {
   const [filter, setFilter] = useState<'all' | 'allowed' | 'blocked' | 'passed'>('all');
   const [query, setQuery] = useState('');
 
-  if (!plan?.confirmed) {
-    return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
-        <Lock className="mx-auto h-10 w-10 text-sky-600" />
-        <h2 className="mt-3 text-lg font-bold text-slate-900">
-          {lang === 'ar'
-            ? 'يرجى رفع وتأكيد خطتك الدراسية أولاً'
-            : 'Please upload and confirm your study plan first'}
-        </h2>
-        <p className="mt-1 text-sm text-slate-600">
-          {lang === 'ar'
-            ? 'لا يستخدم النظام أي بيانات غير مؤكدة قبل مراجعتك واعتمادك في الخطوة 2.'
-            : 'Nothing is used before you review and confirm your study plan in Step 2.'}
-        </p>
-        <Link
-          to="/plan"
-          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0E3D68] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0A2E50]"
-        >
-          <span>{lang === 'ar' ? 'انتقل إلى رفع الخطة الدراسية' : 'Go to Upload Study Plan'}</span>
-          <ArrowRight className="h-4 w-4 rtl:rotate-180" />
-        </Link>
-      </div>
-    );
-  }
+  if (!plan?.confirmed) return <PlanGate />;
 
   if (!all) return <Loading lang={lang} />;
 

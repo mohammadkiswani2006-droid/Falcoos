@@ -203,7 +203,7 @@ public static partial class PlanFile
     {
         if (text.Any(c => char.GetUnicodeCategory(c) == UnicodeCategory.OtherLetter))
             text = new string(text.Reverse().ToArray());
-        return CourseText.LatinDigits(text.Normalize(NormalizationForm.FormKC));
+        return CourseText.LatinDigits(CourseText.ArabicLetters(text.Normalize(NormalizationForm.FormKC)));
     }
 
     /// <summary>Seven characters or more and mostly digits, so a misread letter does not hide the course.</summary>
