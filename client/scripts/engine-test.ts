@@ -8,6 +8,7 @@ import { buildRecord } from '../src/lib/grades';
 import { evaluateAllCourses } from '../src/lib/rules';
 import { buildSchedules } from '../src/lib/scheduler';
 import { answerQuestion } from '../src/lib/guideQa';
+import { parseScheduleRequest } from '../src/lib/requestParser';
 import { simulateWhatIf } from '../src/lib/whatIf';
 import type { Dataset } from '../src/lib/types';
 
@@ -79,6 +80,16 @@ const mainDs: Dataset = {
   // What-if on Databases (151002240)
   const wi = simulateWhatIf(mainDs, plan, '151002240', 'fail');
   assert(wi && wi.blockedChain.length >= 2, 'Failing Databases must show downstream blocked courses');
+
+  // Regression tests for Arabic negation splitting & time edge cases
+  const exReq = parseScheduleRequest('بدي 15 ساعة بدون قواعد البيانات', mainDs.catalog);
+  assert(exReq.targetCredits === 15 && exReq.exclude.includes('151002240') && exReq.include.length === 0, 'بدون without و must exclude Databases');
+  const pairReq = parseScheduleRequest('بدي قواعد البيانات بدون جبر خطي 1', mainDs.catalog);
+  assert(pairReq.include.some((i) => i.code === '151002240') && pairReq.exclude.includes('110101241'), 'Must include Databases and exclude Linear Algebra 1');
+  const halfReq = parseScheduleRequest('ما بدي محاضرات الساعة 8:30', mainDs.catalog);
+  assert(halfReq.earliestStart?.minutes === 570, `Expected 09:30 (570), got ${halfReq.earliestStart?.minutes}`);
+  const notBeforeReq = parseScheduleRequest('لا يبدأ قبل 10', mainDs.catalog);
+  assert(notBeforeReq.earliestStart?.minutes === 600, `Expected 10:00 (600), got ${notBeforeReq.earliestStart?.minutes}`);
 }
 
 // 3. Laith (s1002-plan.pdf): GPA 3.45, 79 cr -> eligible for >18 overload with advisor approval!

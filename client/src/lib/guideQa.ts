@@ -6,7 +6,7 @@ import { cite } from './citations';
 import { buildRecord } from './grades';
 import { looksLikeInstruction } from './planParser';
 import { evaluateAllCourses } from './rules';
-import { fmtTime, hasArabic, normalizeArabic, stem, tokens } from './text';
+import { fmtTime, normalizeArabic, stem, tokens } from './text';
 import type { Citation, ConfirmedPlan, Dataset, GuideArticle } from './types';
 
 export interface QaAnswer {
@@ -115,7 +115,6 @@ export function answerQuestion(
 ): QaAnswer {
   const q = (rawQuestion ?? '').trim();
   const norm = normalizeArabic(q);
-  const preferAr = hasArabic(q);
 
   if (!q) {
     return {
@@ -250,7 +249,7 @@ export function answerQuestion(
 
   return {
     found: true,
-    answer: preferAr ? { ar: arSummary, en: enSummary } : { ar: arSummary, en: enSummary },
+    answer: { ar: arSummary, en: enSummary },
     citations,
   };
 }

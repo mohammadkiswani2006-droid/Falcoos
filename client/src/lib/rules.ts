@@ -108,7 +108,7 @@ export function evaluateAllCourses(dataset: Dataset, plan: ConfirmedPlan): Eligi
           ar: `المادة قيد الدراسة حالياً («تدرس») ولا تدخل ضمن مقترحات الفصل الجديد إلا لإعادة رسوب.`,
           en: `Course is currently in progress ("تدرس") and cannot be registered again.`,
         },
-        citation: cite(dataset.guide, 'R7'),
+        citation: null,
       });
       return {
         course,

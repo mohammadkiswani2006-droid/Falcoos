@@ -47,12 +47,13 @@ const EN_COURSE_KEYWORDS: Record<string, string[]> = {
 const PREF_RE =
   /(اذا بتقدر|اذا امكن|ان امكن|لو تقدر|لو سمحت|يا ريت|يفضل|افضل|حاول|ان استطعت|بقدر الامكان|if you can|if possible|prefer(?:ably)?|try to|ideally|would be nice|hopefully)/i;
 
-const NEG_RE = /(ما بدي|مابدي|لا اريد|بدون|بلاش|تجنب|استبعد|ما يكون|لا يكون|\bno\b|\bwithout\b|\bavoid\b|\bdon'?t\b|\bnot\b|\bexclude\b)/i;
+const NEG_RE = /(ما بدي|مابدي|لا اريد|لا يبدا|ما يبدا|بدون|بلاش|بلا(?:\s|$)|مش(?!\s+ضروري)|تجنب|استبعد|ما يكون|لا يكون|\bno\b|\bwithout\b|\bavoid\b|\bdon'?t\b|\bnot\b|\bexclude\b)/i;
 
 function splitClauses(raw: string): string[] {
   // Split on commas, semicolons, periods, and conjunctions introducing a new constraint
+  // (also before Arabic negation words like "بدون" / "مش" even without a leading "و").
   return raw
-    .split(/[،,;.\n]+|\s+(?=وما\b|ولا\b|وبدون\b|والخميس|والاحد|والاثنين|والثلاثاء|والاربعاء|والسبت|ويفضل|واذا|ولو|\band\s+(?:no|not|without|free|keep|try|prefer|i\s+want|Thursday|Sunday|Monday|Tuesday|Wednesday|Saturday)\b|\bbut\b)/i)
+    .split(/[،,;.\n]+|\s+(?=(?:وما|ولا|وبدون|ومش|وبلاش|بدون|بلاش|بلا|مش(?!\s+ضروري)|ما بدي|مابدي|لا اريد|لا يبدا|ما يبدا|تجنب|استبعد)(?=\s|$)|والخميس|والاحد|والاثنين|والثلاثاء|والاربعاء|والسبت|ويفضل|واذا|ولو|\band\s+(?:no|not|without|free|keep|try|prefer|i\s+want|Thursday|Sunday|Monday|Tuesday|Wednesday|Saturday)\b|\bbut\b|\bwithout\b)/i)
     .map((s) => s.trim())
     .filter(Boolean);
 }
@@ -187,7 +188,7 @@ export function parseScheduleRequest(rawInput: string, catalog: Course[]): Parse
       (n.match(/(?:الساعه|ساعه|محاضرات|محاضره|دوام|at|lectures?|classes?)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|ص|م|o'?clock)?/i) ||
         n.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*(?:am|o'?clock)\s*(?:lectures?|classes?)/i));
     const beforeHour = n.match(/(?:قبل|ابكر من|before|earlier than)\s*(?:الساعه\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|ص|م)?/i);
-    const afterStart = !NEG_RE.test(n) && n.match(/(?:يبدا بعد|بعد الساعه|لا يبدا قبل|start(?:s|ing)?\s*after|from)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|ص|م)?/i);
+    const afterStart = !NEG_RE.test(n) && n.match(/(?:يبدا بعد|بعد الساعه|start(?:s|ing)?\s*after|from)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|ص|م)?/i);
 
     if (beforeHour && NEG_RE.test(n)) {
       const h = resolveHour(Number(beforeHour[1]), clause, 'start');
@@ -205,9 +206,9 @@ export function parseScheduleRequest(rawInput: string, catalog: Course[]): Parse
     } else if (noHour) {
       const h = Number(noHour[1]);
       const mm = noHour[2] != null ? Number(noHour[2]) : null;
-      // "No 8 o'clock lectures" excludes the entire 08:00–08:59 start hour -> earliest start 09:00
+      // "No 8 o'clock lectures" excludes the whole hour starting at 08:00 (08:30 -> 09:30).
       if (h >= 7 && h <= 11) {
-        const mins = mm != null ? h * 60 + mm + 30 : (h + 1) * 60;
+        const mins = mm != null ? h * 60 + mm + 60 : (h + 1) * 60;
         earliestStart = { minutes: mins, hard: !isSoft };
         matchedClause = true;
         understood.push({
